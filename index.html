@@ -6023,6 +6023,19 @@ self.addEventListener(&#x27;fetch&#x27;,function(e){
         <div class="f-group"><label>生图 Endpoint <span class="lb-note">（选填）</span></label><input id="ig-ep" placeholder="留空则使用当前对话 API 的地址"></div>
         <div class="f-group"><label>生图 API Key <span class="lb-note">（选填）</span></label><input id="ig-key" type="password" autocomplete="off" placeholder="留空则使用当前对话 API 的密钥"></div>
         <div class="f-group" style="margin-bottom:0"><label>预设提示词 <span class="lb-note">（选填；每次生图都加在 TA 的描述前面，比如画风、主角长相）</span></label><textarea id="ig-preset" rows="3" maxlength="1000" placeholder="例：水彩风格，柔和光影；主角是……"></textarea></div>
+        <!-- ib-ref-patch v1：生图参考图（角色形象随图注入生图请求） -->
+        <div class="f-group"><label>生图参考图 <span class="lb-note">（选填；角色形象参考。开启后每次生图自动把这张图随请求附给生图模型，TA 画的人物更稳定、不鬼图）</span></label>
+          <div style="display:flex;gap:10px;align-items:center;margin-top:2px">
+            <span id="ig-ref-thumb" style="flex:none;width:64px;height:64px;border-radius:12px;border:1px solid var(--line);background-color:var(--soft);background-size:cover;background-position:center;display:none"></span>
+            <div style="flex:1;display:flex;flex-wrap:wrap;gap:8px">
+              <button class="btn mini" id="ig-ref-pick" type="button">从相册选图</button>
+              <button class="btn mini" id="ig-ref-url" type="button">图床链接导入</button>
+              <button class="btn mini" id="ig-ref-clear" type="button" hidden>清除</button>
+            </div>
+          </div>
+          <input type="file" id="ig-ref-file" accept="image/*" style="display:none">
+          <div class="tog" style="margin-top:6px"><div class="tog-m"><div class="tog-t">随图附给模型</div><div class="tog-s">Gemini 生图模型与多数 OpenAI 兼容中转（gpt-image 走 edits 接口、seedream 走 image 字段）支持参考图；个别模型不支持而报错时，关掉这个开关即可恢复正常文生图。</div></div><div class="sw2" id="ig-ref-on"></div></div>
+        </div>
         <p class="hint" style="margin-bottom:0">此处为手机端全局设置，对所有对话生效；电脑端 API 页也有同款全局配置（两端各存一份），并保留每个 API 的开关作为授权面。Endpoint 与 Key 留空时沿用当前对话 API 的地址与密钥；填写后所有生图请求改走此处配置（地址含 googleapis 时按 Gemini 接口调用）。</p>
       </div>
       <div class="sec-label">视频生成</div>
@@ -13483,7 +13496,7 @@ async function genReply(cfg,internalCtx){
     if(!_quietM&&_wsFineOn())parts.push(_WS_FINE_INSTR_BLOCK);/* v88-m 任务④ */
     if(!_quietM&&await _askGlobalGetM())parts.push(_ASK_INSTR_BLOCK);/* v66-m：与电脑端共用 askGlobal */
     try{const _advI=await _ibAdvGet();if(!_quietM&&cfg&&cfg.memSearch&&_memOn)parts.push(_MEMSEARCH_INSTR_BLOCK.replace(/^\n+/,''));/* v319-p：按 TA */if(!_quietM&&_advI.calWrite)parts.push(_CALWRITE_INSTR_BLOCK.replace(/^\n+/,''));if(!_quietM&&_advI.blogWrite)parts.push(_BLOGWRITE_INSTR_BLOCK.replace(/^\n+/,''));if(cfg&&cfg.memWrite&&amEnabled(cfg)&&!cfg.amRecordOnly)parts.push(_MEMROUTE_INSTR_BLOCK_M(_amUserName()));/* v316-p：两套写入都开着时先说清写在哪 */if(cfg&&cfg.memWrite)parts.push(_MEMWRITE_INSTR_BLOCK.replace(/^\n+/,''));try{const _im9=window._ibImgMemM&&window._ibImgMemM.block(cfg);if(_im9)parts.push(_im9)}catch(e){}/* v397-p：【图片记忆】跟在【回忆录】后面（开着、能识图、单聊才给；切换＝这位 TA 重建一次缓存） */}catch(e){}
-    if(!_quietM&&_mp.imggen&&_mp.imggen.on&&_igOK(cfg))parts.push(_IMGGEN_INSTR_BLOCK);
+    if(!_quietM&&_mp.imggen&&_mp.imggen.on&&_igOK(cfg)){parts.push(_IMGGEN_INSTR_BLOCK);if(_mp.imggen.ref&&_mp.imggen.refOn!==false)parts.push('\n\n【生图参考图】用户设置了一张人物形象参考图，每次生图请求会自动附带。你写生图 prompt 时只描述画面、动作、场景、构图与风格即可，不要描写该人物的固定长相、发型与服饰（以参考图为准）。')}
     if(!_quietM&&_mp.vidgen&&_mp.vidgen.on&&cfg&&!cfg._group&&window._ibVid){try{var _vb9=window._ibVid.instr();if(_vb9)parts.push(_vb9)}catch(e){}}
     if(!_quietM&&cfg&&!cfg._group)try{var _stkB9=window._ibStkBlockM?window._ibStkBlockM(cfg):'';if(_stkB9)parts.push(_stkB9)}catch(e){}/* v246-p：表情包块 */
     try{if(!_quietM&&_mp.musicAi&&_mp.musicAi.ctl)parts.push(_MUSIC_INSTR_BLOCK_M+((typeof _ncmInstrM==='function')?_ncmInstrM():'')+((typeof _qqmInstrM==='function')?_qqmInstrM():''))}catch(e){}/* v88-m 第二刀①：播放器协议上移 System *//* v204-p：网易云模式下追加逐项开放的网易云指令块 */
@@ -16080,6 +16093,7 @@ async function renderApiGlobal(){
   $('ig-ep').value=_mp.imggen.ep||'';
   $('ig-key').value=_mp.imggen.key||'';
   try{var _igp9=$('ig-preset');if(_igp9)_igp9.value=_mp.imggen.preset||''}catch(e){}/* 手机端 v715：预设提示词回显 */
+  try{_igRefPaint()}catch(e){}/* ib-ref-patch：参考图回显 */
   try{if(window._ibVid)window._ibVid.fill()}catch(e){}/* v296-p */
   _mp.presence=_mp.presence||{};
   sw2($('pres-hb'),!!_mp.presence.hbOn);/* v72-m 模块二 */
@@ -16169,6 +16183,17 @@ $('ig-model').addEventListener('change',async()=>{await loadMP();_mp.imggen=_mp.
 $('ig-ep').addEventListener('change',async()=>{await loadMP();_mp.imggen=_mp.imggen||{};_mp.imggen.ep=$('ig-ep').value.trim();await saveMP();toast('已保存')});
 $('ig-key').addEventListener('change',async()=>{await loadMP();_mp.imggen=_mp.imggen||{};_mp.imggen.key=$('ig-key').value.trim();await saveMP();toast('已保存')});
 (function(){var t=$('ig-preset');if(!t)return;t.addEventListener('change',async()=>{await loadMP();_mp.imggen=_mp.imggen||{};_mp.imggen.preset=t.value.trim().slice(0,1000);await saveMP();toast('已保存')})})();
+/* ib-ref-patch v1：生图参考图——选图/图床导入压缩后存 _mp.imggen.ref；Gemini 走 inline_data，OpenAI 兼容走 image 字段（gpt-image 走 edits），见 _wsExecImageGen */
+function _igRefSplit(du){var m=/^data:([^;,]+(?:;[^;,]+)*);base64,/.exec(String(du||''));return m?{mime:m[1],b64:String(du).slice(m[0].length)}:null}
+function _igRefCompress(src){return new Promise(function(res,rej){var im=new Image();im.onload=function(){try{var W=im.naturalWidth||1,H=im.naturalHeight||1,k=Math.min(1,1024/Math.max(W,H)),w=Math.max(1,Math.round(W*k)),h=Math.max(1,Math.round(H*k)),cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(im,0,0,w,h);res(cv.toDataURL('image/jpeg',0.86))}catch(e){rej(e)}};im.onerror=function(){rej(new Error('decode'))};im.src=String(src||'')})}
+function _igRefPaint(){try{var th=$('ig-ref-thumb'),r=(_mp&&_mp.imggen&&_mp.imggen.ref)||'';if(th){if(r){th.style.display='';th.style.backgroundImage='url("'+r+'")'}else{th.style.display='none';th.style.backgroundImage=''}}var cb=$('ig-ref-on');if(cb)sw2(cb,!!r&&(_mp.imggen.refOn!==false));var xb=$('ig-ref-clear');if(xb)xb.hidden=!r}catch(e){}}
+function _igRefSave(du){return loadMP().then(function(){_mp.imggen=_mp.imggen||{};_mp.imggen.ref=du;if(_mp.imggen.refOn===undefined)_mp.imggen.refOn=true;return saveMP()}).then(function(){_igRefPaint();toast('参考图已保存，生图时自动附上')},function(){toast('保存失败')})}
+(function(){var fi=$('ig-ref-file');if(!fi)return;
+  var pb=$('ig-ref-pick');if(pb)pb.addEventListener('click',function(){fi.onchange=function(){var f=fi.files&&fi.files[0];fi.value='';if(!f)return;var fr=new FileReader();fr.onload=function(){_igRefCompress(String(fr.result||'')).then(_igRefSave,function(){toast('图片处理失败')})};fr.onerror=function(){toast('图片读取失败')};fr.readAsDataURL(f)};fi.click()});
+  var ub=$('ig-ref-url');if(ub)ub.addEventListener('click',function(){var u=window.prompt('图床图片直链（https://… 开头）','');if(!u)return;u=u.trim();if(!/^https?:\/\//i.test(u)){toast('请填 http(s) 图片直链');return}toast('正在抓取图片…');_imgUrlB64M(u).then(function(r){if(!r||!r.b64){toast('抓取失败：该图床可能不允许跨域读取，请改用「从相册选图」');return}_igRefCompress('data:'+(r.mime||'image/png')+';base64,'+r.b64).then(_igRefSave,function(){toast('图片处理失败')})})});
+  var xb=$('ig-ref-clear');if(xb)xb.addEventListener('click',async function(){if(!await confirmDlg('清除生图参考图？','清除'))return;await loadMP();_mp.imggen=_mp.imggen||{};delete _mp.imggen.ref;await saveMP();_igRefPaint();toast('已清除')});
+  var cb=$('ig-ref-on');if(cb)cb.addEventListener('click',async function(){await loadMP();_mp.imggen=_mp.imggen||{};_mp.imggen.refOn=(_mp.imggen.refOn===false);sw2($('ig-ref-on'),!!_mp.imggen.ref&&_mp.imggen.refOn);await saveMP()});
+})();
 
 function _apiSrcFillM(sel,kind){try{if(!sel)return;sel.innerHTML='<option value="">— 自定义 —</option>';(_cfgs||[]).forEach(function(c){if(!c||!c.apiKey)return;var f=c.format||((PROVIDERS[c.provider]||{}).format)||'',pv=String(c.provider||'');if(kind==='stt'&&(f==='anthropic'||pv==='anthropic'||pv==='gemini'))return;if(kind==='ig'&&(f==='anthropic'||pv==='anthropic'||pv==='deepseek'))return;var o=document.createElement('option');o.value=c.id;o.textContent=cfgName(c)+(c.model?('  ·  '+c.model):'');sel.appendChild(o)});sel.value=''}catch(e){}}
 function _apiBaseOfM(ep){return String(ep||'').trim().replace(/\/(chat\/completions|completions|messages|responses)(?:[\/?#].*)?$/i,'').replace(/\/+$/,'')}
@@ -19918,7 +19943,9 @@ async function _ibImgGenM(cfg,prompt,size){
   if(G.ep){g.endpoint=G.ep;g.provider=/googleapis/i.test(G.ep)?'gemini':'custom'}
   if(G.key)g.apiKey=G.key;
   var pre=String(G.preset||'').trim();
-  return await _wsExecImageGen(g,(pre?pre+'\n':'')+String(prompt||''),size);
+  var ref=(G.ref&&G.refOn!==false)?String(G.ref):'';
+  var refNote=ref?'\n（系统：本次生图请求已随附一张人物形象参考图。若画面中出现该人物，必须严格保持参考图里的长相、发型与服饰；描述只写画面、动作、场景与风格。）':'';
+  return await _wsExecImageGen(g,(pre?pre+'\n':'')+String(prompt||'')+refNote,size,ref);
 }
 async function _wsExecImageGen(cfg,prompt,size){
   var model=(cfg.imageGenModel||'').trim()||(cfg.provider==='gemini'?'gemini-2.5-flash-image':'gpt-image-1');
@@ -19934,8 +19961,10 @@ async function _wsExecImageGen(cfg,prompt,size){
       else if(/models\/[^:\/?]+:generateContent/i.test(gUrl))gUrl=gUrl.replace(/models\/[^:\/?]+:generateContent/i,'models/'+model+':generateContent');
       else{try{gUrl=new URL(gUrl).origin+'/v1beta/models/'+model+':generateContent'}catch(e){gUrl='https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent'}}
       gUrl+=(gUrl.indexOf('?')===-1?'?':'&')+'key='+cfg.apiKey;
+      var _gp=[{text:prompt}];
+      if(ref){var _gm=_igRefSplit(ref);if(_gm)_gp.unshift({inline_data:{mime_type:_gm.mime,data:_gm.b64}})}/* ib-ref-patch：参考图随 Gemini 请求附带（人物形象一致性） */
       var gRes=await fetch(gUrl,{method:'POST',headers:{'Content-Type':'application/json'},signal:ctrl.signal,
-        body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}})});
+        body:JSON.stringify({contents:[{parts:_gp}],generationConfig:{responseModalities:['TEXT','IMAGE']}})});
       var gj=await gRes.json().catch(function(){return{}});
       if(!gRes.ok)return{ok:false,reason:'Gemini 生图请求失败（'+gRes.status+'）'+String((gj.error&&gj.error.message)||'').slice(0,160)};
       var _gParts=(gj.candidates&&gj.candidates[0]&&gj.candidates[0].content&&gj.candidates[0].content.parts)||[];
@@ -19962,7 +19991,20 @@ async function _wsExecImageGen(cfg,prompt,size){
       var _szOk=/^dall-e-2/i.test(model)?['256x256','512x512','1024x1024']:/^dall-e/i.test(model)?['1024x1024','1792x1024','1024x1792']:['1024x1024','1536x1024','1024x1536','auto'];
       if(size&&_szOk.indexOf(String(size).toLowerCase())>-1)oBody.size=String(size).toLowerCase();
       if(/^dall-e|seedream/i.test(model))oBody.response_format='b64_json';if(/seedream/i.test(model)){oBody.watermark=false;if(oBody.size==='auto')delete oBody.size}
-      var oRes=await fetch(oUrl,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.apiKey},signal:ctrl.signal,body:JSON.stringify(oBody)});
+      var oRes=null;
+      if(ref&&/^gpt-image/i.test(model)){/* ib-ref-patch：gpt-image 系走 edits 接口（multipart），失败自动回退文生图 */
+        var _igrefEU=oUrl.replace(/\/images\/generations/i,'/images/edits');
+        var _igrefFD=new FormData(),_igrefB=ref.slice(ref.indexOf(',')+1),_igrefBin=atob(_igrefB),_igrefArr=new Uint8Array(_igrefBin.length);
+        for(var _igrefZ=0;_igrefZ<_igrefBin.length;_igrefZ++)_igrefArr[_igrefZ]=_igrefBin.charCodeAt(_igrefZ);
+        var _igrefT=(_igRefSplit(ref)||{}).mime||'image/png';
+        _igrefFD.append('image',new Blob([_igrefArr],{type:_igrefT}),'reference.png');_igrefFD.append('model',model);_igrefFD.append('prompt',prompt);_igrefFD.append('n','1');
+        if(oBody.size&&oBody.size!=='auto')_igrefFD.append('size',oBody.size);
+        oRes=await fetch(_igrefEU,{method:'POST',headers:{'Authorization':'Bearer '+cfg.apiKey},signal:ctrl.signal,body:_igrefFD});
+        if(!oRes.ok){oRes=await fetch(oUrl,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.apiKey},signal:ctrl.signal,body:JSON.stringify(oBody)});try{toast('参考图未生效：edits 接口不可用，本次已按文生图出图')}catch(e){}}
+      }else{
+        if(ref)oBody.image=ref;/* ib-ref-patch：seedream 等兼容中转用 image 字段收参考图 */
+        oRes=await fetch(oUrl,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.apiKey},signal:ctrl.signal,body:JSON.stringify(oBody)});
+      }
       var oj=await oRes.json().catch(function(){return{}});
       if(!oRes.ok)return{ok:false,reason:'生图请求失败（'+oRes.status+'）'+String((oj.error&&oj.error.message)||'').slice(0,160)};
       var _d0=(oj.data&&oj.data[0])||{};
