@@ -4647,20 +4647,36 @@ export default{async fetch(r){if(r.method===&quot;OPTIONS&quot;)return new Respo
         <div class="g-name">第一步 · 获取 ib-sw.js</div>
         <p>点下方按钮下载模板文件，之后与 HTML 一起上传即可。模板策略为「联网优先」：有网络时总是加载服务器上的最新文件，断网时回退到上一次缓存；它只缓存本站文件，不会缓存或改动发往 AI 服务商的请求。文件内容如下，可自行审阅或修改。</p>
         <p style="margin:12px 0 4px"><button class="btn" id="pwa-sw-dl" type="button">下载 ib-sw.js</button></p>
-        <pre style="max-height:46vh;overflow:auto;white-space:pre-wrap;word-break:break-all;font-size:0.72rem;line-height:1.7;color:var(--tx2);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0 0">/* InternalBeyond Mobile — ib-sw.js（Service Worker 模板 · 联网优先，离线回退）
+        <pre style="max-height:46vh;overflow:auto;white-space:pre-wrap;word-break:break-all;font-size:0.72rem;line-height:1.7;color:var(--tx2);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0 0">/* InternalBeyond Mobile — ib-sw.js（Service Worker 模板 · 真·联网优先，离线回退）
    与手机端 HTML 放在同一目录，经 HTTPS 访问时页面会自动注册本文件。
-   只接管本站的 GET 请求；发往 AI 服务商 / 中转站的请求原样放行、绝不缓存。 */
-const IB_CACHE=&#x27;ib-cache-v2&#x27;;
+   只接管本站的 GET 请求；发往 AI 服务商 / 中转站的请求原样放行、绝不缓存。
+   v4：文档请求不再「快速回退缓存」——以前 3.5 秒没下完 7MB 的 index.html 就直接返回旧缓存，
+       导致服务端已更新、手机上却永远跑旧代码（生图补丁失效即由此而来）。 */
+const IB_CACHE=&#x27;ib-cache-v4&#x27;;
+const NAV_TIMEOUT=20000,ASSET_TIMEOUT=9000;
 self.addEventListener(&#x27;install&#x27;,function(){self.skipWaiting()});
 self.addEventListener(&#x27;activate&#x27;,function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==IB_CACHE}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});
+self.addEventListener(&#x27;message&#x27;,function(e){
+  var d=e.data||{};
+  if(d.type===&#x27;IB_SKIP_WAITING&#x27;){self.skipWaiting();return}
+  if(d.type===&#x27;IB_CLEAR_CACHE&#x27;){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}).then(function(){if(e.source&amp;&amp;e.source.postMessage)e.source.postMessage({type:&#x27;IB_CACHE_CLEARED&#x27;})}))}
+});
+function withTimeout(p,ms){return new Promise(function(res,rej){var t=setTimeout(function(){rej(new Error(&#x27;timeout&#x27;))},ms);Promise.resolve(p).then(function(v){clearTimeout(t);res(v)},function(e){clearTimeout(t);rej(e)})})}
+function putCache(req,r){try{if(r&amp;&amp;r.ok){var cp=r.clone();caches.open(IB_CACHE).then(function(c){return c.put(req,cp)}).catch(function(){})}}catch(e){}return r}
+function offlinePage(){return new Response(&#x27;&lt;!DOCTYPE html&gt;&lt;meta charset="utf-8"&gt;&lt;meta name="viewport" content="width=device-width,initial-scale=1"&gt;&lt;title&gt;Internal Beyond&lt;/title&gt;&lt;body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,\&#x27;PingFang SC\&#x27;,\&#x27;Noto Sans SC\&#x27;,sans-serif;background:#eef2f8;color:#132a52"&gt;&lt;div style="text-align:center;padding:24px"&gt;&lt;div style="font-size:1.05rem;margin-bottom:10px"&gt;暂时加载不上&lt;/div&gt;&lt;div style="font-size:0.84rem;color:#3b5686;line-height:1.7"&gt;本机还没有离线副本，网络也没回应。&lt;br&gt;检查网络后点下面重试。&lt;/div&gt;&lt;button onclick="location.reload()" style="margin-top:18px;height:40px;padding:0 22px;border-radius:999px;border:1px solid rgba(120,168,222,.6);background:#fff;color:#3f74ad;font-size:0.9rem"&gt;重试&lt;/button&gt;&lt;/div&gt;&lt;/body&gt;&#x27;,{status:200,headers:{&#x27;Content-Type&#x27;:&#x27;text/html; charset=utf-8&#x27;}})}
 self.addEventListener(&#x27;fetch&#x27;,function(e){
   if(e.request.method!==&#x27;GET&#x27;)return;
   var u=new URL(e.request.url);
   if(u.origin!==self.location.origin)return;
-  e.respondWith(fetch(e.request).then(function(r){
-    if(r&amp;&amp;r.ok){var cp=r.clone();caches.open(IB_CACHE).then(function(c){c.put(e.request,cp)})}
-    return r;
-  }).catch(function(){return caches.match(e.request,{ignoreSearch:true}).then(function(m){if(m)return m;throw new Error(&#x27;offline&#x27;)})}));
+  var isNav=e.request.mode===&#x27;navigate&#x27;||e.request.destination===&#x27;document&#x27;;
+  if(isNav){
+    /* 文档：先等网络，成功即用新文件并刷新缓存；只有网络失败/超时才回退离线副本 */
+    var nav=fetch(e.request).then(function(r){return putCache(e.request,r)});
+    e.respondWith(withTimeout(nav,NAV_TIMEOUT).catch(function(){return withTimeout(caches.match(e.request,{ignoreSearch:true}),3000).then(function(m){return m||offlinePage()})}));
+    return;
+  }
+  var net=fetch(e.request).then(function(r){return putCache(e.request,r)});
+  e.respondWith(withTimeout(net,ASSET_TIMEOUT).catch(function(){return caches.match(e.request,{ignoreSearch:true}).then(function(m){if(m)return m;throw new Error(&#x27;offline&#x27;)})}));
 });</pre>
       </div>
       <div class="g-sec">
@@ -5239,20 +5255,36 @@ export default{async fetch(r){if(r.method===&quot;OPTIONS&quot;)return new Respo
         <div class="g-name">第一步 · 获取 ib-sw.js</div>
         <p>点下方按钮下载模板文件，之后与 HTML 一起上传即可。模板策略为「联网优先」：有网络时总是加载服务器上的最新文件，断网时回退到上一次缓存；它只缓存本站文件，不会缓存或改动发往 AI 服务商的请求。文件内容如下，可自行审阅或修改。</p>
         <p style="margin:12px 0 4px"><button class="btn" id="pwa-sw-dl" type="button">下载 ib-sw.js</button></p>
-        <pre style="max-height:46vh;overflow:auto;white-space:pre-wrap;word-break:break-all;font-size:0.72rem;line-height:1.7;color:var(--tx2);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0 0">/* InternalBeyond Mobile — ib-sw.js（Service Worker 模板 · 联网优先，离线回退）
+        <pre style="max-height:46vh;overflow:auto;white-space:pre-wrap;word-break:break-all;font-size:0.72rem;line-height:1.7;color:var(--tx2);background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0 0">/* InternalBeyond Mobile — ib-sw.js（Service Worker 模板 · 真·联网优先，离线回退）
    与手机端 HTML 放在同一目录，经 HTTPS 访问时页面会自动注册本文件。
-   只接管本站的 GET 请求；发往 AI 服务商 / 中转站的请求原样放行、绝不缓存。 */
-const IB_CACHE=&#x27;ib-cache-v2&#x27;;
+   只接管本站的 GET 请求；发往 AI 服务商 / 中转站的请求原样放行、绝不缓存。
+   v4：文档请求不再「快速回退缓存」——以前 3.5 秒没下完 7MB 的 index.html 就直接返回旧缓存，
+       导致服务端已更新、手机上却永远跑旧代码（生图补丁失效即由此而来）。 */
+const IB_CACHE=&#x27;ib-cache-v4&#x27;;
+const NAV_TIMEOUT=20000,ASSET_TIMEOUT=9000;
 self.addEventListener(&#x27;install&#x27;,function(){self.skipWaiting()});
 self.addEventListener(&#x27;activate&#x27;,function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==IB_CACHE}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});
+self.addEventListener(&#x27;message&#x27;,function(e){
+  var d=e.data||{};
+  if(d.type===&#x27;IB_SKIP_WAITING&#x27;){self.skipWaiting();return}
+  if(d.type===&#x27;IB_CLEAR_CACHE&#x27;){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}).then(function(){if(e.source&amp;&amp;e.source.postMessage)e.source.postMessage({type:&#x27;IB_CACHE_CLEARED&#x27;})}))}
+});
+function withTimeout(p,ms){return new Promise(function(res,rej){var t=setTimeout(function(){rej(new Error(&#x27;timeout&#x27;))},ms);Promise.resolve(p).then(function(v){clearTimeout(t);res(v)},function(e){clearTimeout(t);rej(e)})})}
+function putCache(req,r){try{if(r&amp;&amp;r.ok){var cp=r.clone();caches.open(IB_CACHE).then(function(c){return c.put(req,cp)}).catch(function(){})}}catch(e){}return r}
+function offlinePage(){return new Response(&#x27;&lt;!DOCTYPE html&gt;&lt;meta charset="utf-8"&gt;&lt;meta name="viewport" content="width=device-width,initial-scale=1"&gt;&lt;title&gt;Internal Beyond&lt;/title&gt;&lt;body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,\&#x27;PingFang SC\&#x27;,\&#x27;Noto Sans SC\&#x27;,sans-serif;background:#eef2f8;color:#132a52"&gt;&lt;div style="text-align:center;padding:24px"&gt;&lt;div style="font-size:1.05rem;margin-bottom:10px"&gt;暂时加载不上&lt;/div&gt;&lt;div style="font-size:0.84rem;color:#3b5686;line-height:1.7"&gt;本机还没有离线副本，网络也没回应。&lt;br&gt;检查网络后点下面重试。&lt;/div&gt;&lt;button onclick="location.reload()" style="margin-top:18px;height:40px;padding:0 22px;border-radius:999px;border:1px solid rgba(120,168,222,.6);background:#fff;color:#3f74ad;font-size:0.9rem"&gt;重试&lt;/button&gt;&lt;/div&gt;&lt;/body&gt;&#x27;,{status:200,headers:{&#x27;Content-Type&#x27;:&#x27;text/html; charset=utf-8&#x27;}})}
 self.addEventListener(&#x27;fetch&#x27;,function(e){
   if(e.request.method!==&#x27;GET&#x27;)return;
   var u=new URL(e.request.url);
   if(u.origin!==self.location.origin)return;
-  e.respondWith(fetch(e.request).then(function(r){
-    if(r&amp;&amp;r.ok){var cp=r.clone();caches.open(IB_CACHE).then(function(c){c.put(e.request,cp)})}
-    return r;
-  }).catch(function(){return caches.match(e.request,{ignoreSearch:true}).then(function(m){if(m)return m;throw new Error(&#x27;offline&#x27;)})}));
+  var isNav=e.request.mode===&#x27;navigate&#x27;||e.request.destination===&#x27;document&#x27;;
+  if(isNav){
+    /* 文档：先等网络，成功即用新文件并刷新缓存；只有网络失败/超时才回退离线副本 */
+    var nav=fetch(e.request).then(function(r){return putCache(e.request,r)});
+    e.respondWith(withTimeout(nav,NAV_TIMEOUT).catch(function(){return withTimeout(caches.match(e.request,{ignoreSearch:true}),3000).then(function(m){return m||offlinePage()})}));
+    return;
+  }
+  var net=fetch(e.request).then(function(r){return putCache(e.request,r)});
+  e.respondWith(withTimeout(net,ASSET_TIMEOUT).catch(function(){return caches.match(e.request,{ignoreSearch:true}).then(function(m){if(m)return m;throw new Error(&#x27;offline&#x27;)})}));
 });</pre>
       </div>
       <div class="g-sec">
@@ -6063,7 +6095,17 @@ self.addEventListener(&#x27;fetch&#x27;,function(e){
           <input type="file" id="ig-ref-file" accept="image/*" style="display:none">
           <div class="tog" style="margin-top:6px"><div class="tog-m"><div class="tog-t">随图附给模型</div><div class="tog-s">Gemini 生图模型与多数 OpenAI 兼容中转（gpt-image 走 edits 接口、seedream 走 image 字段）支持参考图；个别模型不支持而报错时，关掉这个开关即可恢复正常文生图。</div></div><div class="sw2" id="ig-ref-on"></div></div>
         </div>
-        <p class="hint" style="margin-bottom:0">此处为手机端全局设置，对所有对话生效；电脑端 API 页也有同款全局配置（两端各存一份），并保留每个 API 的开关作为授权面。Endpoint 与 Key 留空时沿用当前对话 API 的地址与密钥；填写后所有生图请求改走此处配置（地址含 googleapis 时按 Gemini 接口调用）。</p>
+        <p class="hint" style="margin-bottom:0">此处为手机端全局设置，对所有对话生效；电脑端 API 页也有同款全局配置（两端各存一份），并保留每个 API 的开关作为授权面。Endpoint 与 Key 留空时沿用当前对话 API 的地址与密钥；填写后所有生图请求改走此处配置（地址含 googleapis 时按 Gemini 接口调用）。填图床 / 自定义生图地址时按原地址直发，不再改写路径；生成的图片长按或点卡片上的「重新生成」可换一张。</p>
+        <!-- ib-diag：确认当前页面是不是修复版，并一键查出生图失败的真实原因 -->
+        <div class="f-group" style="margin:10px 0 0;border-top:1px solid var(--line);padding-top:10px">
+          <label>生图自检 <span class="lb-note">（版本 / 配置 / 接口连通性，不写入 ICode）</span></label>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:2px">
+            <button class="btn mini" id="ig-diag" type="button">测试生图接口</button>
+            <button class="btn mini" id="ig-cache" type="button">清缓存并重载</button>
+          </div>
+          <pre id="ig-diag-out" style="display:none;max-height:34vh;overflow:auto;white-space:pre-wrap;word-break:break-all;font-size:0.7rem;line-height:1.6;color:var(--tx2);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0 0"></pre>
+          <p class="hint" id="ig-build" style="margin:8px 0 0"></p>
+        </div>
       </div>
       <div class="sec-label">视频生成</div>
       <div class="card ig-card" id="vg-card">
@@ -8693,7 +8735,7 @@ function segmentAiText(text){
     else if(tag==='ask'){op.title=wsAttr(attrs,'title');op.hint=wsAttr(attrs,'hint')}/* 手机端 v786：选项卡可带一句提示，卡上折成「显示提示」 */
     else if(tag==='project'){op.name=wsAttr(attrs,'name')}
     else if(tag==='run'){op.lang=wsAttr(attrs,'lang');op.entry=wsAttr(attrs,'entry')}
-    else if(tag==='gen_image'){op.prompt=wsAttr(attrs,'prompt')||body.trim();op.file=wsAttr(attrs,'file')}
+    else if(tag==='gen_image'){op.prompt=wsAttr(attrs,'prompt')||body.trim();op.file=wsAttr(attrs,'file');op.size=wsAttr(attrs,'size')}
     else if(tag==='gen_video'){op.prompt=wsAttr(attrs,'prompt')||body.trim();op.sec=wsAttr(attrs,'seconds')||wsAttr(attrs,'sec')||wsAttr(attrs,'duration');op.ratio=wsAttr(attrs,'ratio')}
     else if(tag==='mem_search'){op.q=wsAttr(attrs,'q')||wsAttr(attrs,'query')||body.trim()}
     else if(tag==='mem_source'){op.id=wsAttr(attrs,'id')||'';op.title=wsAttr(attrs,'title')||'';if(!op.id&&!op.title){const _bd=body.trim();if(/^[\w-]{6,}$/.test(_bd))op.id=_bd;else op.title=_bd}op.n=wsAttr(attrs,'n')}/* v316-p：翻出处（认 id 或标题） */
@@ -11531,7 +11573,7 @@ function renderAiBody(host,msgEl,m){
       if(s.op.type==='tell')return;/* v597-p：找邻居聊聊不出指令卡，由 buildMsgEl 在气泡后面挂一行记号 */
       if(s.op.type==='sticker'){if(window._ibStkCardM)host.appendChild(window._ibStkCardM(s.op,m));return}/* v327-p：表情包直接落图，不出芯片 */
       if(s.op.type==='gen_video'&&res&&(res.running||(res.ok===true&&res.vid))&&window._ibVid){host.appendChild(window._ibVid.card(res,s.op,m));return}/* v327-p：执行中卡（带 pending 类供确认按钮对位）与视频渲染卡片；待确认 / 失败仍走通用卡 */
-      if(s.op.type==='gen_image'&&res&&res.ok&&(res.dataUrl||res.gone)){host.appendChild(genImgCard(res,s.op));return}
+      if(s.op.type==='gen_image'&&res&&res.ok&&(res.dataUrl||res.gone)){host.appendChild(genImgCard(res,s.op,m,wsRes.indexOf(res)));return}
       if(s.op.type==='trip_note'&&res&&res.ok===true&&res.trip&&res.mode!=='read'&&window.IBMap&&IBMap.passEl){msgEl._mpxOp={op:s.op,res:res};return}
       host.appendChild(wsOpCard(s.op,res));return;
     }
@@ -17015,6 +17057,60 @@ $('ig-model').addEventListener('change',async()=>{await loadMP();_mp.imggen=_mp.
 $('ig-ep').addEventListener('change',async()=>{await loadMP();_mp.imggen=_mp.imggen||{};_mp.imggen.ep=$('ig-ep').value.trim();await saveMP();toast('已保存')});
 $('ig-key').addEventListener('change',async()=>{await loadMP();_mp.imggen=_mp.imggen||{};_mp.imggen.key=$('ig-key').value.trim();await saveMP();toast('已保存')});
 (function(){var t=$('ig-preset');if(!t)return;t.addEventListener('change',async()=>{await loadMP();_mp.imggen=_mp.imggen||{};_mp.imggen.preset=t.value.trim().slice(0,1000);await saveMP();toast('已保存')})})();
+/* ib-diag：生图自检——把「当前页面版本 / 生图配置 / 实际请求地址与响应」摊开给用户看，
+   这样失败时能一眼分清是旧缓存、配置错、还是接口返回格式不对。 */
+(function(){
+  var b=$('ig-build');
+  if(b)try{b.textContent='构建标记：'+(typeof IB_VER!=='undefined'?IB_VER:'?')+' · 补丁 ib-ref-fix / ib-imgbed-fix / ib-regen / ib-sw-fix(v4)。（看不到这行或没有「测试生图接口」按钮＝手机还在跑旧版 HTML，请点「清缓存并重载」或重新部署 index.html）'}catch(e){}
+  var cb=$('ig-cache');
+  if(cb)cb.addEventListener('click',async function(){toast('正在清缓存并重载…');if(window._ibHardReload){await window._ibHardReload();return}
+    try{var ks=await caches.keys();await Promise.all(ks.map(function(k){return caches.delete(k)}))}catch(e){}
+    try{var r=await navigator.serviceWorker.getRegistration();if(r)await r.unregister()}catch(e){}
+    setTimeout(function(){location.reload()},300)});
+  var db=$('ig-diag');if(!db)return;
+  db.addEventListener('click',async function(){
+    var out=$('ig-diag-out');if(!out)return;out.style.display='';
+    var L=[],say=function(x){L.push(String(x));out.textContent=L.join('\n');try{out.scrollTop=out.scrollHeight}catch(e){}};
+    db.disabled=true;
+    try{
+      say('页面版本：'+(typeof IB_VER!=='undefined'?IB_VER:'?')+' / '+(typeof IB_VER_DATE!=='undefined'?IB_VER_DATE:''));
+      say('构建标记：ib-ref-fix（参考图形参）· ib-imgbed-fix（图床原地址直发）· ib-regen（长按重画）· ib-sw-fix(v4)（联网优先）');
+      say('页面地址：'+location.href);
+      try{var ks=await caches.keys();say('离线缓存：'+(ks.join(', ')||'无'))}catch(e){say('离线缓存：读取失败（可能非 HTTPS 环境）')}
+      try{await loadMP()}catch(e){say('读取本机设置失败：'+String(e&&e.message||e))}
+      var G=(_mp&&_mp.imggen)||{};
+      say('图像生成开关：'+(G.on?'开':'关【开关未开就不会生图】'));
+      say('生图模型：'+(G.model||'(留空 → 默认 gpt-image-1 / gemini-2.5-flash-image)'));
+      say('生图 Endpoint：'+(G.ep||'(留空 → 沿用当前对话 API 的地址)'));
+      say('生图 Key：'+(G.key?'已填写（'+String(G.key).slice(0,4)+'…'+String(G.key).slice(-3)+'）':'未填写（沿用当前对话 API 的密钥）'));
+      say('参考图：'+(G.ref&&G.refOn!==false?'已设置且启用':'无 / 已关闭'));
+      say('预设提示词：'+(G.preset?String(G.preset).slice(0,80):'无'));
+      var cfg=null;try{cfg=(typeof curCfg==='function'?curCfg():null)}catch(e){}
+      say('当前对话 API：'+(cfg?(String(cfg.provider||'')+' · '+String(cfg.endpoint||'').slice(0,90)):'取不到（不影响已填生图 Endpoint 的情况）'));
+      if(!G.on){say('\n结论：图像生成开关未开启，AI 不会输出生图标签，也不会发起请求。');return}
+      var _orig=window.fetch,log=[];
+      window.fetch=function(u,o){
+        var rec={url:String((u&&u.url)||u||''),method:(o&&o.method)||'GET'};
+        try{rec.body=String((o&&typeof o.body==='string')?o.body:'').slice(0,180)}catch(e){}
+        log.push(rec);say('→ 请求 '+rec.method+' '+rec.url+(rec.body?'\n  body: '+rec.body:''));
+        return _orig.apply(this,arguments).then(function(r){
+          rec.status=r.status;var ct='';try{ct=(r.headers&&r.headers.get)?(r.headers.get('content-type')||''):''}catch(e){}
+          try{r.clone().text().then(function(t){say('← HTTP '+r.status+' '+ct+'\n  响应：'+String(t).slice(0,400))}).catch(function(){})}catch(e){}
+          return r;
+        },function(e){say('← 请求异常：'+String((e&&e.message)||e));throw e});
+      };
+      try{
+        say('\n用当前配置发起一次最小生图请求（不写入 ICode）…');
+        var r=await _ibImgGenM(cfg||{provider:'custom',endpoint:'',apiKey:''},'a tiny red circle on a plain white background','1024x1024');
+        say('最终结果：'+(r.ok?('成功 · 模型 '+r.model+' · '+(r.bytes||0)+' 字节'):('失败 → '+r.reason)));
+        if(r.ok)say('\n结论：接口与配置都正常。若聊天里仍出不了图，请确认 AI 回复里确实带 <ws_gen_image> 标签、且这条消息不是旧会话缓存。');
+        else say('\n结论：失败原因见上。把「→ 请求」与「← 响应」两行发给开发者即可定位。');
+      }catch(e){say('自检抛异常：'+String((e&&e.stack)||e).slice(0,500))}
+      finally{window.fetch=_orig}
+      if(!log.length)say('（没有发出任何网络请求：多半是 provider 被判为不支持生图，或 Endpoint 为空且拿不到当前对话 API）');
+    }finally{db.disabled=false}
+  });
+})();
 /* ib-ref-patch v1：生图参考图——选图/图床导入压缩后存 _mp.imggen.ref；Gemini 走 inline_data，OpenAI 兼容走 image 字段（gpt-image 走 edits），见 _wsExecImageGen */
 function _igRefSplit(du){var m=/^data:([^;,]+(?:;[^;,]+)*);base64,/.exec(String(du||''));return m?{mime:m[1],b64:String(du).slice(m[0].length)}:null}
 function _igRefCompress(src){return new Promise(function(res,rej){var im=new Image();im.onload=function(){try{var W=im.naturalWidth||1,H=im.naturalHeight||1,k=Math.min(1,1024/Math.max(W,H)),w=Math.max(1,Math.round(W*k)),h=Math.max(1,Math.round(H*k)),cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(im,0,0,w,h);res(cv.toDataURL('image/jpeg',0.86))}catch(e){rej(e)}};im.onerror=function(){rej(new Error('decode'))};im.src=String(src||'')})}
@@ -17098,7 +17194,7 @@ function _pwaApply(){try{
     else if(!pw.safe&&has.test(v))vp.setAttribute('content',v.replace(has,''))}
 }catch(e){}}
 /* v14：GUIDE → PWA 教程页的 ib-sw.js 模板下载（与页内展示的模板逐字一致） */
-var _IB_SW_TPL="/* InternalBeyond Mobile — ib-sw.js（Service Worker 模板 · 联网优先，离线回退）\n   与手机端 HTML 放在同一目录，经 HTTPS 访问时页面会自动注册本文件。\n   只接管本站的 GET 请求；发往 AI 服务商 / 中转站的请求原样放行、绝不缓存。 */\nconst IB_CACHE='ib-cache-v2';\nself.addEventListener('install',function(){self.skipWaiting()});\nself.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==IB_CACHE}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});\nself.addEventListener('fetch',function(e){\n  if(e.request.method!=='GET')return;\n  var u=new URL(e.request.url);\n  if(u.origin!==self.location.origin)return;\n  e.respondWith(fetch(e.request).then(function(r){\n    if(r&&r.ok){var cp=r.clone();caches.open(IB_CACHE).then(function(c){c.put(e.request,cp)})}\n    return r;\n  }).catch(function(){return caches.match(e.request,{ignoreSearch:true}).then(function(m){if(m)return m;throw new Error('offline')})}));\n});";
+var _IB_SW_TPL="/* InternalBeyond Mobile — ib-sw.js（Service Worker 模板 · 真·联网优先，离线回退）\n   与手机端 HTML 放在同一目录，经 HTTPS 访问时页面会自动注册本文件。\n   只接管本站的 GET 请求；发往 AI 服务商 / 中转站的请求原样放行、绝不缓存。\n   v4：文档请求不再「快速回退缓存」——以前 3.5 秒没下完 7MB 的 index.html 就直接返回旧缓存，\n       导致服务端已更新、手机上却永远跑旧代码（生图补丁失效即由此而来）。 */\nconst IB_CACHE='ib-cache-v4';\nconst NAV_TIMEOUT=20000,ASSET_TIMEOUT=9000;\nself.addEventListener('install',function(){self.skipWaiting()});\nself.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==IB_CACHE}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});\nself.addEventListener('message',function(e){\n  var d=e.data||{};\n  if(d.type==='IB_SKIP_WAITING'){self.skipWaiting();return}\n  if(d.type==='IB_CLEAR_CACHE'){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}).then(function(){if(e.source&&e.source.postMessage)e.source.postMessage({type:'IB_CACHE_CLEARED'})}))}\n});\nfunction withTimeout(p,ms){return new Promise(function(res,rej){var t=setTimeout(function(){rej(new Error('timeout'))},ms);Promise.resolve(p).then(function(v){clearTimeout(t);res(v)},function(e){clearTimeout(t);rej(e)})})}\nfunction putCache(req,r){try{if(r&&r.ok){var cp=r.clone();caches.open(IB_CACHE).then(function(c){return c.put(req,cp)}).catch(function(){})}}catch(e){}return r}\nfunction offlinePage(){return new Response('<!DOCTYPE html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Internal Beyond</title><body style=\"margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,\\'PingFang SC\\',\\'Noto Sans SC\\',sans-serif;background:#eef2f8;color:#132a52\"><div style=\"text-align:center;padding:24px\"><div style=\"font-size:1.05rem;margin-bottom:10px\">暂时加载不上</div><div style=\"font-size:0.84rem;color:#3b5686;line-height:1.7\">本机还没有离线副本，网络也没回应。<br>检查网络后点下面重试。</div><button onclick=\"location.reload()\" style=\"margin-top:18px;height:40px;padding:0 22px;border-radius:999px;border:1px solid rgba(120,168,222,.6);background:#fff;color:#3f74ad;font-size:0.9rem\">重试</button></div></body>',{status:200,headers:{'Content-Type':'text/html; charset=utf-8'}})}\nself.addEventListener('fetch',function(e){\n  if(e.request.method!=='GET')return;\n  var u=new URL(e.request.url);\n  if(u.origin!==self.location.origin)return;\n  var isNav=e.request.mode==='navigate'||e.request.destination==='document';\n  if(isNav){\n    /* 文档：先等网络，成功即用新文件并刷新缓存；只有网络失败/超时才回退离线副本 */\n    var nav=fetch(e.request).then(function(r){return putCache(e.request,r)});\n    e.respondWith(withTimeout(nav,NAV_TIMEOUT).catch(function(){return withTimeout(caches.match(e.request,{ignoreSearch:true}),3000).then(function(m){return m||offlinePage()})}));\n    return;\n  }\n  var net=fetch(e.request).then(function(r){return putCache(e.request,r)});\n  e.respondWith(withTimeout(net,ASSET_TIMEOUT).catch(function(){return caches.match(e.request,{ignoreSearch:true}).then(function(m){if(m)return m;throw new Error('offline')})}));\n});";
 try{var _swb=document.getElementById('pwa-sw-dl');if(_swb)_swb.addEventListener('click',function(){try{var b=new Blob([_IB_SW_TPL],{type:'text/javascript;charset=utf-8'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ib-sw.js';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){try{URL.revokeObjectURL(a.href)}catch(e){}},400)}catch(e){toast('此环境暂不支持下载')}})}catch(e){}
 /* 工具分区 */
 async function renderApiTools(){
@@ -18246,7 +18342,30 @@ function _lkPatternSheet(){
   try{await _memMigM()}catch(e){}/* v315-p：记忆新字段补缺省 + resolved 缺省翻转（一次性，apiSettings memMig 记版本） */try{await _memSearchMigM()}catch(e){}/* v315-p：记忆库检索按 TA 的字段迁移 */
   try{window.IBVec&&IBVec.boot()}catch(e){}
   try{await _ibMemOneLineRepairM()}catch(e){}try{await _memShapeFixM()}catch(e){}/* v315-p：开机规整一次字段形状 *//* 本轮：#2 清掉 oneLine＝summary 的手机端双写残留（导出到电脑端才不会再出现概述＋引言同句） *//* fix-r2：历史转发署名一次性修复 */
-  try{var _ibNat=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());if(!_ibNat&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('./ib-sw.js').catch(function(){})}catch(e){}/* v114-m：原生壳内不注册 SW（assets 环境无此文件，离线由壳保证） */
+/* ib-sw-fix：注册时禁止 HTTP 缓存 SW 脚本；检测到新 SW 就绪就自动刷新一次，避免旧 HTML 一直被缓存命中 */
+(function _ibSwWire(){
+  try{
+    if(!('serviceWorker' in navigator))return;
+    var _ibNat=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+    if(_ibNat||!(location.protocol==='https:'||location.hostname==='localhost'))return;/* v114-m：原生壳内不注册 SW（assets 环境无此文件，离线由壳保证） */
+    navigator.serviceWorker.register('./ib-sw.js',{updateViaCache:'none'}).then(function(reg){
+      try{reg.addEventListener('updatefound',function(){var w=reg.installing;if(!w)return;w.addEventListener('statechange',function(){
+        if(w.state==='installed'&&navigator.serviceWorker.controller){
+          var k='ib_sw_autoreload';try{if(sessionStorage.getItem(k)==='1')return;sessionStorage.setItem(k,'1')}catch(e){}
+          try{toast('已检测到新版本，正在更新…')}catch(e){}
+          setTimeout(function(){try{location.reload()}catch(e){}},900)
+        }})});}catch(e){}
+      try{setTimeout(function(){reg.update().catch(function(){})},1200)}catch(e){}
+    }).catch(function(){});
+    /* 一键清缓存并硬重载：设置页「图像生成 → 生图自检」可调用 */
+    window._ibHardReload=function(){return new Promise(function(res){
+      var fired=false,done=function(){if(fired)return;fired=true;try{location.reload(true)}catch(e){try{location.reload()}catch(e2){}}res(true)};
+      var t=setTimeout(done,2000);
+      try{caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).then(function(){clearTimeout(t);done()},function(){clearTimeout(t);done()})}catch(e){clearTimeout(t);done()}
+      try{navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update().catch(function(){})})}catch(e){}
+    })};
+  }catch(e){}
+})();/* ib-sw-fix 完 */
   _uiApply();/* v66-m：全局字号/天气/视觉个性化在 DB 就绪后再恢复，原解析时抢跑会把默认值当真值缓存 */
   try{if(window.IBApps)IBApps._boot()}catch(e){}
   loadBgs().then(b=>{if(!b._volatile)_uiApplyBg(b)}).catch(function(){});/* v69-m t12：自定义背景随启动恢复 */
@@ -20885,7 +21004,7 @@ async function execWsOpM(cfg,op){
     const gp=(op.prompt||'').trim();
     if(!gp)return{ok:false,reason:'缺少画面描述（prompt）'};
     const r=await _ibImgGenM(cfg,gp,op.size||'');/* 手机端 v715：卡上的生图模型 / 地址 / 密钥（v60-m t15 那三行搬进去了）与预设提示词，都在 _ibImgGenM 里接 */
-    if(!r.ok)return{ok:false,reason:r.reason||'生图失败'};
+    if(!r.ok){try{toast('生图失败：'+String(r.reason||'未知原因').slice(0,100))}catch(e){}return{ok:false,reason:r.reason||'生图失败'}}
     let path=op.file||('images/'+Date.now()+'.'+(r.mime==='image/jpeg'?'jpg':'png'));let gpid9=WS_DEFAULT_PROJ_ID,gpfx9='';
     try{
       await icEnsureFixed();
@@ -21016,7 +21135,34 @@ async function _ibImgGenM(cfg,prompt,size){
   var refNote=ref?'\n（系统：本次生图请求已随附一张人物形象参考图。若画面中出现该人物，必须严格保持参考图里的长相、发型与服饰；描述只写画面、动作、场景与风格。）':'';
   return await _wsExecImageGen(g,(pre?pre+'\n':'')+String(prompt||'')+refNote,size,ref);
 }
-async function _wsExecImageGen(cfg,prompt,size){
+/* ib-imgbed-fix：图床 / 中转返回格式五花八门（data[0].b64_json、url、images[]、output.choices…），
+   统一在这里挑出图片数据或直链；也认直接回图片二进制的情况（在调用处按 content-type 处理）。 */
+function _igPickImgM(o){
+  if(!o||typeof o!=='object')return null;
+  var d=o.data,_d0=Array.isArray(d)?(d[0]||{}):(d&&typeof d==='object'?d:{});
+  var pool=[_d0.b64_json,_d0.b64,_d0.url,_d0.image,o.b64_json,o.b64,o.image,o.image_url,o.url,(o.output&&o.output.b64_json)];
+  var ims=o.images||(o.output&&(o.output.images||o.output.results))||[];
+  if(Array.isArray(ims))for(var i=0;i<ims.length;i++)pool.push(typeof ims[i]==='string'?ims[i]:(ims[i]&&(ims[i].url||ims[i].b64_json||ims[i].image)));
+  var ch=(o.choices&&o.choices[0]&&o.choices[0].message&&o.choices[0].message.content)||[];
+  if(Array.isArray(ch))for(var j=0;j<ch.length;j++)if(ch[j]&&ch[j].image)pool.push(ch[j].image);
+  var oc=(o.output&&o.output.choices&&o.output.choices[0]&&o.output.choices[0].message&&o.output.choices[0].message.content)||[];
+  if(Array.isArray(oc))for(var k=0;k<oc.length;k++)if(oc[k]&&oc[k].image)pool.push(oc[k].image);
+  /* 明确叫 b64_json / b64 的字段无条件按 base64 收（不设长度门槛，短串也认） */
+  var _bx=[_d0.b64_json,_d0.b64,o.b64_json,o.b64,(o.output&&o.output.b64_json)];
+  for(var q=0;q<_bx.length;q++){var _v9=String(_bx[q]||'').trim();if(!_v9)continue;var _m9=/^data:([^;,]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(_v9);if(_m9)return{b64:_m9[2].replace(/\s/g,''),mime:_m9[1]};if(/^[A-Za-z0-9+/=]+$/.test(_v9))return{b64:_v9,mime:'image/png'}}
+  for(var n=0;n<pool.length;n++){
+    var v=String(pool[n]||'').trim();if(!v)continue;
+    var m=/^data:([^;,]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(v);
+    if(m)return{b64:m[2].replace(/\s/g,''),mime:m[1]};
+    if(/^https?:\/\//i.test(v)||/^data:image\//i.test(v))return{url:v};
+    if(v.length>200&&/^[A-Za-z0-9+/=]+$/.test(v))return{b64:v,mime:'image/png'};
+  }
+  return null;
+}
+async function _wsExecImageGen(cfg,prompt,size,ref){
+  /* ib-ref-fix：_ibImgGenM 传进来的参考图是第 4 个参数，这里必须接住。合并上游后漏了这个形参，
+     函数体里的 if(ref) 变成未声明变量 → ReferenceError → 每次生图都被 catch 成「网络错误：ref is not defined」 */
+  ref=String(ref||'');
   var model=(cfg.imageGenModel||'').trim()||(cfg.provider==='gemini'?'gemini-2.5-flash-image':'gpt-image-1');
   var ctrl=new AbortController();var _tm=setTimeout(function(){try{ctrl.abort()}catch(e){}},120000);
   try{
@@ -21051,10 +21197,12 @@ async function _wsExecImageGen(cfg,prompt,size){
         if(!_qu)return{ok:false,reason:'千问接口未返回图像：'+String(qj.message||qj.code||'').slice(0,120)};
         var _qd=await _imgUrlB64M(_qu,ctrl.signal);if(!_qd)return{ok:false,reason:'图像已生成但下载失败（临时 URL 跨域受限）：'+String(_qu).slice(0,120)};b64=_qd.b64;mime=_qd.mime;
       }else{
-      var oUrl='';
+      var oUrl='',_ep9=String(cfg.endpoint||'').trim();
       try{
-        if(/\/chat\/completions/i.test(cfg.endpoint||''))oUrl=cfg.endpoint.replace(/\/chat\/completions[^?#]*/i,'/images/generations');
-        else{var _u9=new URL(cfg.endpoint),_p9=_u9.pathname.replace(/\/+$/,'');oUrl=_u9.origin+(/\/images\/generations$/i.test(_p9)?_p9:/\/v\d+[a-z0-9.]*$/i.test(_p9)?_p9+'/images/generations':'/v1/images/generations')}
+        if(/\/chat\/completions/i.test(_ep9))oUrl=_ep9.replace(/\/chat\/completions[^?#]*/i,'/images/generations');
+        else{var _u9=new URL(_ep9),_p9=_u9.pathname.replace(/\/+$/,'');
+          /* ib-imgbed-fix：图床 / 自定义生图地址带自己的路径时按原地址发，别改写成 origin/v1/images/generations（合并上游后 404） */
+          oUrl=_u9.origin+(/\/images\/(generations|edits)$/i.test(_p9)?_p9:/\/v\d+[a-z0-9.]*$/i.test(_p9)?_p9+'/images/generations':(_p9&&_p9!=='/'?_p9:'/v1/images/generations'))}
       }catch(e){oUrl='https://api.openai.com/v1/images/generations'}
       var oBody={model:model,prompt:prompt,n:1};
       var _szOk=/^dall-e-2/i.test(model)?['256x256','512x512','1024x1024']:/^dall-e/i.test(model)?['1024x1024','1792x1024','1024x1792']:['1024x1024','1536x1024','1024x1536','auto'];
@@ -21074,12 +21222,19 @@ async function _wsExecImageGen(cfg,prompt,size){
         if(ref)oBody.image=ref;/* ib-ref-patch：seedream 等兼容中转用 image 字段收参考图 */
         oRes=await fetch(oUrl,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.apiKey},signal:ctrl.signal,body:JSON.stringify(oBody)});
       }
-      var oj=await oRes.json().catch(function(){return{}});
-      if(!oRes.ok)return{ok:false,reason:'生图请求失败（'+oRes.status+'）'+String((oj.error&&oj.error.message)||'').slice(0,160)};
-      var _d0=(oj.data&&oj.data[0])||{};
-      if(_d0.b64_json)b64=_d0.b64_json;
-      else if(_d0.url){var _od=await _imgUrlB64M(_d0.url,ctrl.signal);if(!_od)return{ok:false,reason:'图像已生成但下载失败（返回临时 URL 且跨域受限）：'+String(_d0.url).slice(0,120)};b64=_od.b64;mime=_od.mime}/* v178-p：下载改走 _imgUrlB64M（fetch 失败时原生壳内再试原生 HTTP） */
-      if(!b64)return{ok:false,reason:'接口未返回图像数据'};
+      var _ct9='';try{_ct9=(oRes.headers&&oRes.headers.get)?(oRes.headers.get('content-type')||''):''}catch(e){}
+      var _raw9='';try{_raw9=await oRes.clone().text()}catch(e){}
+      var oj={};try{oj=JSON.parse(_raw9)}catch(e){}
+      if(!oRes.ok){var _em9=String((oj.error&&(oj.error.message||oj.error))||oj.message||'').slice(0,160);return{ok:false,reason:'生图请求失败（'+oRes.status+' · '+model+'）'+(_em9?('：'+_em9):('；接口：'+String(oUrl).slice(0,110)))+(_raw9&&!_em9?('；响应：'+_raw9.slice(0,120)):'')}}
+      if(/^image\//i.test(_ct9)){/* 图床直接回图片二进制而非 JSON */
+        try{var _bl9=await oRes.clone().blob();var _bb9=await new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(String(fr.result).split(',')[1]||'')};fr.onerror=rej;fr.readAsDataURL(_bl9)});if(_bb9){b64=_bb9;mime=_ct9.split(';')[0]}}catch(e){}
+      }
+      if(!b64){
+        var _pk=_igPickImgM(oj);
+        if(_pk&&_pk.b64){b64=_pk.b64;mime=_pk.mime||'image/png'}
+        else if(_pk&&_pk.url){var _od=await _imgUrlB64M(_pk.url,ctrl.signal);if(!_od)return{ok:false,reason:'图像已生成但下载失败（返回临时 URL 且跨域受限）：'+String(_pk.url).slice(0,120)};b64=_od.b64;mime=_od.mime}
+      }
+      if(!b64)return{ok:false,reason:'接口未返回图像数据（HTTP '+oRes.status+' · '+String(_ct9||'').slice(0,40)+'）：'+String(_raw9||'').slice(0,180)};
       try{if(oj.usage&&typeof _tkRecord==='function')_tkRecord(Object.assign({},cfg,{model:model}),{i:(oj.usage.input_tokens||oj.usage.prompt_tokens||0),cr:0,cw:0,o:(oj.usage.output_tokens||oj.usage.completion_tokens||0)})}catch(e){}
       }/* v178-p：OpenAI 兼容分支收口（与千问 DashScope 分支互斥） */
     }
@@ -21126,15 +21281,52 @@ function _ibImgUrlM(du){du=String(du||'');if(du.indexOf('data:')!==0)return Prom
   const p=fetch(du).then(r=>r.blob()).then(b=>URL.createObjectURL(b)).catch(()=>du);_ibImgUrlC.set(du,p);
   if(_ibImgUrlC.size>24){const k=_ibImgUrlC.keys().next().value,op=_ibImgUrlC.get(k);_ibImgUrlC.delete(k);Promise.resolve(op).then(u=>{if(String(u).indexOf('blob:')===0)setTimeout(()=>{try{URL.revokeObjectURL(u)}catch(e){}},5000)})}
   return p}
-function genImgCard(res,op){/* 拍立得风格：像收到一张真的照片；v12 任务⑤：底注可点开查看 AI 输入的提示词 */
+function genImgCard(res,op,m,idx){/* 拍立得风格：像收到一张真的照片；v12 任务⑤：底注可点开查看 AI 输入的提示词；ib-regen：长按图片 / 点「重新生成」再画一张 */
   const d=document.createElement('div');d.className='gen-photo';
   const _pr=String((op&&op.prompt)||'').trim();
-  d.innerHTML=(res.gone&&!res.dataUrl?'<div class="gp-gone">'+_IB_GONE_SVG+'<span>图片已删除</span></div>':'<img alt="">')+(res.path?'<span class="gp-cap">'+esc(res.path)+'</span>':'')+(_pr?'<span class="gp-cap gp-prbtn">查看提示词</span><div class="gp-pr"></div>':'');
-  const im=d.querySelector('img');if(im){_ibImgUrlM(res.dataUrl).then(u=>{im.src=u});
-  im.addEventListener('click',e=>{e.stopPropagation();const iv=$('imgview-img');if(iv){_ibImgUrlM(res.dataUrl).then(u=>{iv.src=u});$('imgview').classList.add('show')}})}
+  const _canRegen=!!(m&&Array.isArray(m.wsResults)&&idx>=0&&m.wsResults[idx]&&m.wsResults[idx].dataUrl);
+  d.innerHTML=(res.gone&&!res.dataUrl?'<div class="gp-gone">'+_IB_GONE_SVG+'<span>图片已删除</span></div>':'<img alt="">')+(res.path?'<span class="gp-cap">'+esc(res.path)+'</span>':'')+(_pr?'<span class="gp-cap gp-prbtn">查看提示词</span><div class="gp-pr"></div>':'')+(_canRegen?'<span class="gp-cap gp-regenbtn" title="长按图片也可重新生成">重新生成</span><div class="gp-busy"><i></i><span>正在重新生成…</span></div>':'');
+  const im=d.querySelector('img');
+  if(im){_ibImgUrlM(res.dataUrl).then(u=>{im.src=u});im.title='长按可重新生成这张图片';
+    im.addEventListener('click',e=>{e.stopPropagation();if(d._gpLong){d._gpLong=false;return}const iv=$('imgview-img');if(iv){_ibImgUrlM(res.dataUrl).then(u=>{iv.src=u});$('imgview').classList.add('show')}});
+    if(_canRegen){let _t9=null;
+      const _cancel9=()=>{if(_t9){clearTimeout(_t9);_t9=null}};
+      /* 长按 550ms 直接重画；拦住冒泡，避免同时弹出整条消息的长按面板 */
+      im.addEventListener('touchstart',e=>{e.stopPropagation();d._gpLong=false;_cancel9();_t9=setTimeout(function(){_t9=null;d._gpLong=true;_ibRegenImageM(m,idx,op,d)},550)},{passive:true});
+      ['touchmove','touchend','touchcancel'].forEach(function(ev){im.addEventListener(ev,function(e){_cancel9();if(d._gpLong)e.stopPropagation()},{passive:true})});
+      im.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();d._gpLong=true;_ibRegenImageM(m,idx,op,d)});
+    }
+  }
+  const rb=d.querySelector('.gp-regenbtn');
+  if(rb)rb.addEventListener('click',e=>{e.stopPropagation();_ibRegenImageM(m,idx,op,d)});
   const pb=d.querySelector('.gp-prbtn');
   if(pb){d.querySelector('.gp-pr').textContent=_pr;pb.addEventListener('click',e=>{e.stopPropagation();d.classList.toggle('gp-open');pb.textContent=d.classList.contains('gp-open')?'收起提示词':'查看提示词'})}
   return d;
+}
+/* ib-regen：生成的图不满意 → 长按图片或点「重新生成」，用同一条提示词（同一套图床/生图配置）再画一张，原地替换 */
+var _ibRegenBusyM=false;
+async function _ibRegenImageM(m,idx,op,card){
+  if(_ibRegenBusyM){try{toast('正在重新生成…')}catch(e){}return}
+  const res=(m&&Array.isArray(m.wsResults))?m.wsResults[idx]:null;
+  if(!res){try{toast('这张图片无法重新生成')}catch(e){}return}
+  const pr=String((op&&op.prompt)||res.prompt||'').trim();
+  if(!pr){try{toast('缺少画面描述，无法重新生成')}catch(e){}return}
+  let cfg=null;
+  try{cfg=(typeof cfgOf==='function'?cfgOf(m.friendId||m.senderId):null)||(typeof curCfg==='function'?curCfg():null)||((typeof _cfgs!=='undefined'&&Array.isArray(_cfgs))?_cfgs[0]:null)}catch(e){}
+  cfg=cfg||{};
+  const o=Object.assign({},op||{},{type:'gen_image',prompt:pr,size:(op&&op.size)||''});
+  _ibRegenBusyM=true;if(card)card.classList.add('gp-regening');
+  try{toast('正在重新生成图片…')}catch(e){}
+  try{
+    const r=await execWsOpM(cfg,o);
+    if(!r||!r.ok){try{toast('重新生成失败：'+String((r&&(r.reason||r.detail))||'生图失败').slice(0,90))}catch(e){}return}
+    Object.assign(res,{type:'gen_image',ok:true,dataUrl:r.dataUrl,mime:r.mime,model:r.model,path:r.path||'',bytes:r.bytes||0,response:r.response||'已重新生成图像'});
+    delete res.gone;delete res.reason;delete res.running;delete res.pendingConfirm;
+    try{await dbPut('chatMessages',m)}catch(e){}
+    try{redrawMsg(m)}catch(e){}
+    try{toast('已重新生成图片')}catch(e){}
+  }catch(err){try{toast('重新生成失败：'+String((err&&err.message)||err).slice(0,90))}catch(e){}}
+  finally{_ibRegenBusyM=false;if(card)card.classList.remove('gp-regening')}
 }
 
 /* ── 阅读页文内搜索：按段定位滚动，不往正文里插标记，批注锚定不受影响 ── */
@@ -31436,9 +31628,17 @@ body.theme-infernal .sb-meet .hm-one .hm-line{stroke:rgba(214,230,255,0.86);filt
 /* v193-p：日历相遇卡连线层不透明度整体拉高（白色高光撤掉后线太淡） */
 .ca-orbit .l-tube{opacity:calc(var(--caTubeO) * 1.7)}.ca-orbit .l-base{opacity:calc(var(--caBaseO) * 1.7)}.ca-orbit .l-liq{opacity:calc(var(--caLiqO) * 1.45)}.ca-orbit .l-flow{opacity:calc(var(--caHeadO) * 1.35)}
 /* 生成图片拍立得 + 生图设置卡装饰 */
-.gen-photo{margin:8px 0 4px;max-width:232px;background:var(--sheet);border:1px solid var(--glass-line);border-radius:16px;padding:7px 7px 6px;box-shadow:0 8px 24px rgba(0,0,0,0.14),inset 0 1px 0 rgba(255,255,255,0.2);transform:rotate(-0.6deg);animation:photoIn 0.5s cubic-bezier(0.22,1,0.36,1)}
+.gen-photo{position:relative;margin:8px 0 4px;max-width:232px;background:var(--sheet);border:1px solid var(--glass-line);border-radius:16px;padding:7px 7px 6px;box-shadow:0 8px 24px rgba(0,0,0,0.14),inset 0 1px 0 rgba(255,255,255,0.2);transform:rotate(-0.6deg);animation:photoIn 0.5s cubic-bezier(0.22,1,0.36,1)}
 .gen-photo img{display:block;width:100%;border-radius:11px;cursor:pointer}
 .gen-photo .gp-cap{display:block;padding:6px 4px 1px;font-size:0.6rem;letter-spacing:0.08em;color:var(--tx3);text-align:center;font-family:var(--disp);font-weight:300}
+/* ib-regen：重新生成按钮 + 重画中的遮罩 */
+.gen-photo .gp-regenbtn{cursor:pointer;text-decoration:underline;text-underline-offset:2px;color:var(--acc);font-weight:600;letter-spacing:0.04em}
+.gen-photo .gp-regenbtn:active{opacity:0.55}
+.gen-photo .gp-busy{display:none;position:absolute;inset:7px 7px 6px;border-radius:11px;background:rgba(20,28,46,0.62);color:#fff;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:0.7rem;letter-spacing:0.08em;z-index:2}
+.gen-photo.gp-regening .gp-busy{display:flex}
+.gen-photo.gp-regening img{opacity:0.7}
+.gen-photo .gp-busy i{width:18px;height:18px;border:2px solid rgba(255,255,255,0.35);border-top-color:#fff;border-radius:50%;animation:gpSpin 0.8s linear infinite}
+@keyframes gpSpin{to{transform:rotate(360deg)}}
 @keyframes photoIn{from{opacity:0;transform:rotate(-3deg) translateY(10px)}to{opacity:1;transform:rotate(-0.6deg) translateY(0)}}
 .m-imggone{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border:1px dashed var(--glass-line);border-radius:12px;font-size:0.78rem;line-height:1.3;letter-spacing:0.02em;color:var(--tx3)}
 .m-imggone svg{flex:none;width:15px;height:15px}
