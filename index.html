@@ -2020,7 +2020,11 @@ body.ib-reduce .avatar-shake,body.ib-reduce #cv-msgs .m-avaslot .m-ava.avatar-sh
 #sheet-ibnudge .nudge-row{display:flex;align-items:center;gap:8px;margin:0 4px 14px}
 #sheet-ibnudge .nudge-in{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);color:var(--tx);font-family:inherit;font-size:.88rem;outline:none}
 #sheet-ibnudge .nudge-go{flex:none;padding:10px 16px;border:1px solid var(--acc);border-radius:12px;background:rgba(var(--b1,114,168,216),.14);color:var(--acc);font-family:inherit;font-size:.84rem;cursor:pointer}
-#sheet-ibnudge .nudge-tip{text-align:center;font-size:.72rem;line-height:1.7;color:var(--tx3);margin:0 4px}
+#sheet-ibnudge .nudge-lab{flex:none;width:56px;font-size:.76rem;color:var(--tx3)}
+#sheet-ibnudge .nudge-try{width:100%;padding:10px 16px;border:1px dashed var(--line);border-radius:12px;background:transparent;color:var(--tx2);font-family:inherit;font-size:.8rem;cursor:pointer;margin:0 4px 12px}
+#sheet-ibnudge .nudge-try:active{background:var(--soft)}
+#cv-msgs .system-nudge-bubble[data-by="ai"] .system-nudge-text{background:rgba(var(--b1,114,168,216),.1)}
+body.theme-infernal #cv-msgs .system-nudge-bubble[data-by="ai"] .system-nudge-text{background:rgba(255,255,255,.1)}
 </style>
 <style id="ib-music-together-style">
 
@@ -52671,7 +52675,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    只在末尾追加工具库与 #cv-msgs 事件委托，drawConv 包一层让系统提示重画后还在。 */
 (function(){
   'use strict';
-  var KEY='ib_nudge_items',SKEY='ib_nudge_suffix',CAP=40;
+  var KEY='ib_nudge_items',SKEY='ib_nudge_suffix',AKEY='ib_nudge_ai_suffix',FKEY='ib_nudge_feed',CAP=40;
+  /* 角色主动拍一拍的正文标记：只认带方括号/书名号的完整标记，不误伤聊天里「拍一拍」三个字 */
+  var MARK_ONE=/\[\[拍一拍\]\]|\[拍一拍\]|【拍一拍】|\[拍了拍\]|【拍了拍】/;
+  var MARK_ANY=/\[\[拍一拍\]\]|\[拍一拍\]|【拍一拍】|\[拍了拍\]|【拍了拍】/g;
+  var NOTE='\n\n【拍一拍】你可以主动拍一拍对方：想拍的时候，在回复正文里单独写一行 [拍一拍]（方括号里的三个字原样照写，不要解释、不要包进代码块、不要变形）；这一行会被界面收成一条居中的系统提示，对方会看到「你拍了拍 TA」并感到头像轻轻一震，标记本身不会作为文字显示。只在打招呼、逗一下、撒娇、回拍对方这类合适的时候偶尔用一次，每条回复最多一次，别每轮都用；正常该怎么回还怎么回，正文照写。';
   var box=document.getElementById('cv-msgs');if(!box)return;
 
   /* ===== 2. 工具库：useDoubleTap（双击检测 Hook 的原生等价实现） ===== */
@@ -52690,10 +52698,27 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   /* ===== 本机存取：系统提示与自定义后缀 ===== */
   function read(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v}catch(e){return d}}
   function write(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-  function suffix(){return String(read(SKEY,'')||'').slice(0,40)}
-  function setSuffix(v){write(SKEY,String(v||'').slice(0,40))}
+  /* 两套后缀：me＝我拍 TA；ai＝TA 拍我。SKEY 沿用旧键，老数据不丢 */
+  function suffix(by){return String(read(by==='ai'?AKEY:SKEY,'')||'').slice(0,40)}
+  function setSuffix(v,by){write(by==='ai'?AKEY:SKEY,String(v||'').slice(0,40))}
   function items(){var a=read(KEY,[]);return Array.isArray(a)?a:[]}
   function saveItems(a){write(KEY,a.slice(-CAP))}
+  /* 事件回传队列：我拍了 TA 之后，下一轮把这件事（连后缀）带给 TA 看 */
+  function feeds(){var a=read(FKEY,[]);return Array.isArray(a)?a:[]}
+  function saveFeeds(a){write(FKEY,a.slice(-40))}
+  function pushFeed(key,text){var a=feeds();a.push({id:'f'+Date.now()+Math.random().toString(36).slice(2,5),key:key,text:text,ts:Date.now()});saveFeeds(a)}
+  function takeFeed(key){
+    var a=feeds(),hit=[],rest=[];
+    a.forEach(function(f){if(f&&f.key===key&&!f.done)hit.push(f);else rest.push(f)});
+    if(hit.length){hit.forEach(function(f){f.done=1});saveFeeds(rest.concat(hit))}
+    return hit;
+  }
+  function ackFeed(key,done){
+    var a=feeds();
+    if(done)a=a.filter(function(f){return !(f&&f.key===key&&f.done)});
+    else a.forEach(function(f){if(f&&f.key===key&&f.done)f.done=0});
+    saveFeeds(a);
+  }
   function convKey(){try{if(typeof _activeCfg!=='undefined'&&_activeCfg&&typeof _convKey==='function')return _convKey(_activeCfg)}catch(e){}return ''}
   function anchor(){try{if(typeof _msgs!=='undefined'&&_msgs&&_msgs.length){for(var i=_msgs.length-1;i>=0;i--)if(_msgs[i]&&_msgs[i].id)return String(_msgs[i].id)}}catch(e){}return ''}
   function who(row){
@@ -52704,11 +52729,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     try{if(typeof _msgNmM==='function')return _msgNmM(m||{},fb)}catch(e){}
     return fb;
   }
-  function textOf(name,suf){return '你拍了拍'+(name==='自己'?'自己':'「'+name+'」')+String(suf||'').trim()}
+  function aiName(cfg){try{if(cfg&&typeof cfgName==='function')return cfgName(cfg)||'TA'}catch(e){}try{if(typeof _activeCfg!=='undefined'&&_activeCfg&&typeof cfgName==='function')return cfgName(_activeCfg)||'TA'}catch(e){}return 'TA'}
+  function textMe(name,suf){return '你拍了拍'+(name==='自己'?'自己':'「'+name+'」')+String(suf||'').trim()}
+  function textAi(name,suf){return '「'+name+'」拍了拍你'+String(suf||'').trim()}
 
   /* ===== 3. 聊天流里的居中系统提示 ===== */
   function bubble(it){
-    var d=document.createElement('div');d.className='system-nudge-bubble';d.dataset.nudge=it.id;d.dataset.after=it.after||'';
+    var d=document.createElement('div');d.className='system-nudge-bubble';d.dataset.nudge=it.id;d.dataset.after=it.after||'';d.dataset.by=it.by||'me';
     var s=document.createElement('span');s.className='system-nudge-text';s.textContent=it.text;
     s.title='点这里填写拍一拍后缀';d.appendChild(s);return d;
   }
@@ -52726,7 +52753,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     if(r&&r.parentNode===box){
       at=r.nextSibling;
       /* 同一锚点行后面已有提示时依次往后让，保证按时间顺序排列 */
-      while(at&&at.classList&&at.classList.contains('system-nudge-bubble')&&at.dataset.after===d.dataset.after)at=at.nextSibling;
+      while(at&&at.classList&&at.classList.contains('system-nudge-bubble'))at=at.nextSibling;
     }
     if(at)box.insertBefore(d,at);else box.appendChild(d);
     return d;
@@ -52737,48 +52764,153 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     var _origDraw=window.drawConv;
     if(typeof _origDraw==='function')window.drawConv=function(){var r=_origDraw.apply(this,arguments);try{restore()}catch(e){}return r};
   }catch(e){}
+  function checkRestore(){
+    var a=items(),need=false;
+    for(var i=0;i<a.length;i++)if(!(a[i].key&&a[i].key!==convKey())){
+      var found=false,all=box.querySelectorAll('.system-nudge-bubble');
+      for(var j=0;j<all.length;j++)if(all[j].dataset.nudge===a[i].id){found=true;break}
+      if(!found){need=true;break}
+    }
+    if(need)restore();
+  }
+  var _moT=null;
   try{
     if(typeof MutationObserver!=='undefined')new MutationObserver(function(){
-      var a=items(),need=false;
-      for(var i=0;i<a.length;i++)if(!(a[i].key&&a[i].key!==convKey())){
-        var found=false,all=box.querySelectorAll('.system-nudge-bubble');
-        for(var j=0;j<all.length;j++)if(all[j].dataset.nudge===a[i].id){found=true;break}
-        if(!found){need=true;break}
-      }
-      if(need)restore();
-    }).observe(box,{childList:true});
+      if(_moT)clearTimeout(_moT);
+      _moT=setTimeout(function(){try{scanMarks();checkRestore()}catch(e){}},0);
+    }).observe(box,{childList:true,subtree:true,characterData:true});
   }catch(e){}
-  setTimeout(restore,1200);
+  setTimeout(function(){try{scanMarks();restore()}catch(e){}},1200);
 
+  /* ===== 让 TA 知道后缀、也学会主动拍：聊天请求里补协议与「刚被拍」事件回传 ===== */
+  function feedInto(hist,lines){
+    if(!Array.isArray(hist)||!hist.length||!lines.length)return false;
+    for(var i=hist.length-1;i>=0;i--)if(hist[i]&&hist[i].role==='user'){
+      hist[i]=Object.assign({},hist[i],{content:String(hist[i].content||'')+'\n\n[系统执行结果回传]\n'+lines.join('\n')});
+      return true;
+    }
+    return false;
+  }
+  try{
+    var _origCA=window.callAIC;
+    if(typeof _origCA==='function'&&!_origCA._ibNudge){
+      var _wCA=function(cfg,hist,sys,onDelta,signal,pa){
+        var a=Array.prototype.slice.call(arguments),key='';
+        try{key=(pa&&pa._cxk)?String(pa._cxk):((typeof _keyOf==='function'&&cfg)?_keyOf(cfg.id,''):convKey())}catch(e){key=convKey()}
+        var note=NOTE+'\n（TA 在界面上填的拍一拍后缀：TA 拍你时显示「'+String(suffix('me')||'').trim()+'」，你拍 TA 时显示「'+String(suffix('ai')||'').trim()+'」；留空就是没有后缀。知道就好，不用主动提起。）';
+        if(String(a[2]||'').indexOf('【拍一拍】')<0)a[2]=String(a[2]||'')+note;
+        var fed=takeFeed(key);
+        feedInto(a[1],fed.map(function(f){return String(f.text||'')}));
+        return Promise.resolve(_origCA.apply(this,a)).then(function(r){if(fed.length)ackFeed(key,true);return r},function(e){if(fed.length)ackFeed(key,false);throw e});
+      };
+      _wCA._ibNudge=1;window.callAIC=_wCA;
+    }
+  }catch(e){}
+  /* 标记在落库前就摘掉：不进历史、不进摘要、不进引用；随后转成系统提示 */
+  try{
+    var _origSA=window.saveAi;
+    if(typeof _origSA==='function'&&!_origSA._ibNudge){
+      var _wSA=function(){
+        var a=Array.prototype.slice.call(arguments),cfg=a[0],ctx=a[4],hit=MARK_ONE.test(String(a[1]||''));
+        if(hit)a[1]=String(a[1]||'').replace(MARK_ANY,'').replace(/\n{3,}/g,'\n\n').replace(/^\n+|\n+$/g,'');
+        return Promise.resolve(_origSA.apply(this,a)).then(function(am){
+          if(hit&&am&&am.id){
+            var key='';try{key=(typeof _keyOf==='function')?_keyOf(cfg.id,String((ctx&&ctx.myThread&&ctx.myThread.id)||am.threadId||'')):convKey()}catch(e){key=convKey()}
+            aiNudge({id:am.id,after:am.id,key:key,name:aiName(cfg)});
+          }
+          return am;
+        });
+      };
+      _wSA._ibNudge=1;window.saveAi=_wSA;
+    }
+  }catch(e){}
+
+  function tail(){try{box.scrollTop=box.scrollHeight}catch(e){}try{if(typeof pinBottom==='function')pinBottom()}catch(e){}}
   function nudge(row){
-    var suf=suffix(),name=who(row);
-    var it={id:'n'+Date.now()+Math.random().toString(36).slice(2,6),key:convKey(),after:anchor(),
-      text:textOf(name,suf),name:name,suf:suf,ts:Date.now()};
+    var suf=suffix('me'),name=who(row),key=convKey();
+    var it={id:'n'+Date.now()+Math.random().toString(36).slice(2,6),by:'me',key:key,after:anchor(),
+      text:textMe(name,suf),name:name,suf:suf,ts:Date.now()};
     var a=items();a.push(it);saveItems(a);
+    mount(it);tail();
+    /* 让 TA 看见：下一轮把「被拍了、后缀是什么」回传进上下文 */
+    pushFeed(key,'对方刚刚双击了你的头像拍了拍你：对方拍了拍你'+String(suf||'').trim()+'（当前拍一拍后缀是「'+String(suf||'').trim()+'」，由对方在界面上填写）。这是界面上的一条系统提示，不是对方打出来的文字；顺着这个动作自然回应就好，想回拍就按【拍一拍】的写法输出标记，别把这句话逐字复述。');
+  }
+  /* ===== 角色主动拍我：TA 的回复里写了 [拍一拍] 标记就转成系统提示 ===== */
+  function shakeUser(){
+    var us=box.querySelectorAll('.mrow.user .m-avaslot .m-ava'),av=us[us.length-1];if(!av)return;
+    av.classList.add('avatar');av.classList.remove('avatar-shake');void av.offsetWidth;av.classList.add('avatar-shake');
+    setTimeout(function(){av.classList.remove('avatar-shake')},460);
+  }
+  function aiNudge(o){
+    o=o||{};var src=o.id||'';
+    if(src){var a=items();for(var i=0;i<a.length;i++)if(a[i].by==='ai'&&a[i].src===src)return null}
+    var name=o.name||aiName(),suf=(o.suf!=null)?o.suf:suffix('ai'),key=o.key||convKey();
+    var it={id:'n'+Date.now()+Math.random().toString(36).slice(2,6),by:'ai',key:key,
+      after:o.after||src||anchor(),src:src,text:textAi(name,suf),name:name,suf:suf,ts:Date.now()};
+    var b=items();b.push(it);saveItems(b);
     mount(it);
-    try{box.scrollTop=box.scrollHeight}catch(e){}
-    try{if(typeof pinBottom==='function')pinBottom()}catch(e){}
+    if(key===convKey()){shakeUser();IBUtil.vibrate(15);tail()}
+    return it;
+  }
+  /* 从文本节点里摘掉标记，保住 <p>/<li> 结构（用于流式 / 旧数据兜底） */
+  function stripText(el){
+    var w=document.createTreeWalker(el,4/*NodeFilter.SHOW_TEXT*/,null,false),ns=[],n;
+    while(n=w.nextNode())if(MARK_ONE.test(n.nodeValue))ns.push(n);
+    ns.forEach(function(x){x.nodeValue=x.nodeValue.replace(MARK_ANY,'')});
+    if(ns.length){var ps=el.querySelectorAll('p,li,blockquote');
+      for(var i=ps.length-1;i>=0;i--)if(!String(ps[i].textContent||'').trim()&&!ps[i].querySelector('*'))ps[i].remove()}
+  }
+  var _scanning=false;
+  function scanMarks(){
+    if(_scanning)return;_scanning=true;
+    try{
+      var list=box.querySelectorAll('.mrow .m[data-id] .m-text');
+      for(var i=0;i<list.length;i++){
+        var el=list[i];if(!MARK_ONE.test(String(el.textContent||'')))continue;
+        var row=el.closest('.mrow');if(row&&row.classList.contains('user'))continue;
+        var bub=row?row.querySelector('.m[data-id]'):null,mid=bub?bub.dataset.id:'';
+        stripText(el);
+        aiNudge({id:mid,after:mid});
+      }
+    }catch(e){}finally{_scanning=false}
   }
 
-  /* ===== 后缀填写：点系统提示即开 ===== */
-  function editor(){
+  /* ===== 后缀填写：点系统提示即开，两套后缀各自可改 ===== */
+  function editor(which){
     var sh=document.getElementById('sheet-ibnudge');
     if(!sh){
       sh=document.createElement('div');sh.className='sheet';sh.id='sheet-ibnudge';
-      sh.innerHTML='<h3>拍一拍后缀</h3><div class="nudge-row"><input class="nudge-in" id="ib-nudge-in" type="text" maxlength="40" placeholder="例如：的头 / 的肩膀（留空＝不显示）"><button class="nudge-go" id="ib-nudge-go" type="button">保存</button></div><div class="nudge-tip">双击聊天里任意一方的头像即可拍一拍；点那条「拍了拍」提示能随时回来改后缀。</div>';
+      sh.innerHTML='<h3>拍一拍后缀</h3>'
+        +'<div class="nudge-row"><span class="nudge-lab">我拍 TA</span><input class="nudge-in" id="ib-nudge-in" type="text" maxlength="40" placeholder="例如：的头（留空＝不显示）"><button class="nudge-go" id="ib-nudge-go" type="button">保存</button></div>'
+        +'<div class="nudge-row"><span class="nudge-lab">TA 拍我</span><input class="nudge-in" id="ib-nudge-ai-in" type="text" maxlength="40" placeholder="例如：的肩膀（留空＝不显示）"><button class="nudge-go" id="ib-nudge-ai-go" type="button">保存</button></div>'
+        +'<button class="nudge-try" id="ib-nudge-try" type="button">让 TA 拍我一下（试试效果）</button>'
+        +'<div class="nudge-tip">双击聊天里任意一方的头像即可拍一拍；TA 也能在回复里主动拍你。拍完的那一下会连后缀一起告诉 TA，TA 可以顺势回拍。点「拍了拍」提示能随时回来改后缀。</div>';
       document.body.appendChild(sh);
       document.getElementById('ib-nudge-go').addEventListener('click',function(){
-        setSuffix(document.getElementById('ib-nudge-in').value||'');
+        setSuffix(document.getElementById('ib-nudge-in').value||'','me');
         try{closeSheets()}catch(e){}
-        try{toast('拍一拍后缀已保存')}catch(e){}
+        try{toast('我拍 TA 的后缀已保存')}catch(e){}
+      });
+      document.getElementById('ib-nudge-ai-go').addEventListener('click',function(){
+        setSuffix(document.getElementById('ib-nudge-ai-in').value||'','ai');
+        try{closeSheets()}catch(e){}
+        try{toast('TA 拍我的后缀已保存')}catch(e){}
+      });
+      document.getElementById('ib-nudge-try').addEventListener('click',function(){
+        try{closeSheets()}catch(e){}
+        aiNudge({after:anchor()});
+        try{toast('TA 拍了拍你')}catch(e){}
       });
     }
-    document.getElementById('ib-nudge-in').value=suffix();
+    document.getElementById('ib-nudge-in').value=suffix('me');
+    document.getElementById('ib-nudge-ai-in').value=suffix('ai');
     try{openSheet('sheet-ibnudge')}catch(e){sh.classList.add('open');var sc=document.getElementById('sheet-scrim');if(sc)sc.classList.add('show')}
+    var f=document.getElementById(which==='ai'?'ib-nudge-ai-in':'ib-nudge-in');
+    setTimeout(function(){try{f.focus()}catch(e){}},120);
   }
   box.addEventListener('click',function(e){
     var b=e.target&&e.target.closest?e.target.closest('.system-nudge-bubble'):null;
-    if(b){e.stopPropagation();editor()}
+    if(b){e.stopPropagation();editor(b.dataset.by)}
   });
 
   /* ===== 聊天气泡组件：双方头像升级为带双击抖动 + 触感震动的交互 ===== */
@@ -52809,7 +52941,42 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     av._ibNudgeTap(e);
   });
   /* 对外留一个调试/复用口 */
-  window.IBNudge={fire:fire,suffix:suffix,setSuffix:setSuffix,items:items,restore:restore,useDoubleTap:IBUtil.useDoubleTap};
+  window.IBNudge={fire:fire,nudge:nudge,aiNudge:aiNudge,scanMarks:scanMarks,editor:editor,
+    suffix:suffix,setSuffix:setSuffix,items:items,restore:restore,feeds:feeds,useDoubleTap:IBUtil.useDoubleTap};
+})();
+</script>
+<script id="ib-swipe-back">
+/* 侧边返回（Android 手势导航 / 系统返回）：压一条哨兵历史，
+   popstate 时复用上游 backStep() 逐层关弹层 → 抽屉 / 全屏应用 → 会话 → 分区 → 首页，
+   再补回哨兵；到最顶层的「再按一次退出」才不补，让手势真正退出。零改上游结构。 */
+(function(){
+  'use strict';
+  if(!window.history||!history.pushState||!window.addEventListener)return;
+  var TAG='ibBackGuard',_at=0;
+  function guard(){try{if(history.state&&history.state[TAG])return;var s={};s[TAG]=1;history.pushState(s,'')}catch(e){}}
+  try{history.replaceState({ibBackRoot:1},'')}catch(e){}
+  guard();
+  try{
+    var orig=window.backStep;
+    if(typeof orig==='function'&&!orig._ibSwipeBack){
+      var w=function(){
+        var now=Date.now();
+        if(now-_at<60)return true;/* 同一次手势里 backButton 与 popstate 只算一次（阈值短，不误吞快速连按） */
+        _at=now;
+        var before=window._exitAt,r=orig.apply(this,arguments);
+        var exiting=!!(before&&now-before<1900&&window._exitAt!==before);/* exitAsk 第二次＝真退出 */
+        if(exiting){try{if(!(window.App&&window.App.exitApp)&&window.close)window.close()}catch(e){}return r}
+        guard();
+        return r;
+      };
+      w._ibSwipeBack=1;window.backStep=w;
+    }
+  }catch(e){}
+  window.addEventListener('popstate',function(){
+    try{if(typeof window.backStep==='function')window.backStep();else guard()}catch(e){guard()}
+  },false);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)guard()});
+  window.IBSwipeBack={guard:guard};
 })();
 </script>
 </body>
