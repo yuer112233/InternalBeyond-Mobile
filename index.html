@@ -1998,6 +1998,30 @@ body.theme-infernal .sb-hero .tp-time{background:none!important;-webkit-backgrou
 #lockscr .lk-btn.pri{background:#0a84ff;border-color:#0a84ff;color:#fff}
 
 </style>
+<style id="ib-avatar-nudge-css">
+/* 1. 拍一拍：CSS 抖动动效与系统提示（追加到全局样式，晚于主样式生效） */
+.avatar{width:40px;height:40px;border-radius:50%;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+/* 聊天气泡里双方头像沿用同一套交互（尺寸保持上游 30px） */
+#cv-msgs .m-avaslot .m-ava.avatar{width:30px;height:30px;touch-action:manipulation}
+/* 仿微信物理震颤动画 */
+.avatar-shake,#cv-msgs .m-avaslot .m-ava.avatar-shake{animation:avatarShake 0.45s cubic-bezier(0.36,0.07,0.19,0.97) both}
+@keyframes avatarShake{
+10%,90%{transform:translate3d(-1px,-1px,0) rotate(-2deg)}
+20%,80%{transform:translate3d(2px,1px,0) rotate(3deg)}
+30%,50%,70%{transform:translate3d(-3px,-2px,0) rotate(-4deg)}
+40%,60%{transform:translate3d(3px,2px,0) rotate(3deg)}
+}
+.system-nudge-bubble{display:flex;justify-content:center;margin:6px 0;align-self:stretch}
+.system-nudge-text{font-size:12px;color:#8c959f;background:rgba(0,0,0,0.04);padding:3px 10px;border-radius:12px;max-width:82%;text-align:center;line-height:1.6;cursor:pointer;user-select:none;-webkit-user-select:none}
+.system-nudge-text::after{content:'✎';font-size:10px;opacity:.4;margin-left:5px}
+body.theme-infernal .system-nudge-text{color:#9aa8bb;background:rgba(255,255,255,.07)}
+body.ib-reduce .avatar-shake,body.ib-reduce #cv-msgs .m-avaslot .m-ava.avatar-shake{animation:none}
+/* 后缀填写小弹层 */
+#sheet-ibnudge .nudge-row{display:flex;align-items:center;gap:8px;margin:0 4px 14px}
+#sheet-ibnudge .nudge-in{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);color:var(--tx);font-family:inherit;font-size:.88rem;outline:none}
+#sheet-ibnudge .nudge-go{flex:none;padding:10px 16px;border:1px solid var(--acc);border-radius:12px;background:rgba(var(--b1,114,168,216),.14);color:var(--acc);font-family:inherit;font-size:.84rem;cursor:pointer}
+#sheet-ibnudge .nudge-tip{text-align:center;font-size:.72rem;line-height:1.7;color:var(--tx3);margin:0 4px}
+</style>
 <style id="ib-music-together-style">
 
 .chat-music-card{width:min(318px,100%);margin:9px 0 3px;padding:8px 9px;display:grid;grid-template-columns:44px minmax(0,1fr) 32px;align-items:center;gap:9px;border-radius:16px;border:1px solid var(--glass-line);background:var(--glass);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 6px 18px rgba(40,65,105,.07);backdrop-filter:blur(18px) saturate(1.18);-webkit-backdrop-filter:blur(18px) saturate(1.18);font-family:inherit;text-shadow:none}
@@ -52500,17 +52524,21 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </script>
 
 <script id="ib-swipe-quote">
-/* 外挂样式层 · Custom CSS Override —— 滑动引用（水水 useSwipeToReply 的等价实现）
+/* 外挂样式层 · Custom CSS Override —— 分段滑动引用（水水 useSwipeToReply 的等价实现）
    不改上游 .mrow / .m-body / buildMsgEl / pressable / msgActions 的任何结构与代码：
    只在文件末尾追加这一个自包含块，注入覆盖样式 + 在 #cv-msgs 上做事件委托；
-   命中阈值时复用上游 setQuote(m) 挂引用条，看历史时与「引用」菜单一样先回最新。 */
+   IB 的「分段对话」把正文按换行/段落拆成独立子块（.bs-seg），关闭分段时 Markdown 也会渲染成段落，
+   左滑按手指落点锁定那一个子块，只把该块文字交给 setQuote(m)；
+   看历史时与「引用」菜单一样先 openConv 回最新。 */
 (function(){
   var CSS=[
     '#conv #cv-msgs .mrow{position:relative;overflow:visible;touch-action:pan-y}',
     '#conv #cv-msgs .mrow:has(.mdr pre.md-cb,.mdr table){touch-action:auto}',
     '#conv #cv-msgs .mrow.ib-sw-row>.m-body{will-change:transform;transition:transform .25s cubic-bezier(.18,.89,.32,1.25)}',
     '#conv #cv-msgs .mrow.ib-sw-row>.m-body.ib-sw-drag{transition:none}',
-    'body.ib-reduce #conv #cv-msgs .mrow.ib-sw-row>.m-body{transition:none}',
+    '#conv #cv-msgs .mrow.ib-sw-row .ib-sw-seg{position:relative;will-change:transform;transition:transform .25s cubic-bezier(.18,.89,.32,1.25)}',
+    '#conv #cv-msgs .mrow.ib-sw-row .ib-sw-seg.ib-sw-drag{transition:none}',
+    'body.ib-reduce #conv #cv-msgs .mrow.ib-sw-row>.m-body,body.ib-reduce #conv #cv-msgs .mrow.ib-sw-row .ib-sw-seg{transition:none}',
     '.ib-sw-ind{position:absolute;right:2px;top:50%;transform:translateY(-50%) scale(.7);width:32px;height:32px;border-radius:50%;background:rgba(var(--b1,114,168,216),.15);color:var(--acc);display:flex;align-items:center;justify-content:center;opacity:0;transition:all .15s ease;pointer-events:none;z-index:2}',
     '.ib-sw-ind.active{opacity:1;transform:translateY(-50%) scale(1.05);background:var(--acc);color:#fff}',
     '.ib-sw-ind svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}',
@@ -52521,8 +52549,26 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   var TH=64,MAX=96,LOCK=6,GO=.9,S=null,_clickOff=0;
   var box=document.getElementById('cv-msgs');if(!box)return;
   /* 气泡内可交互 / 需横向滚动 / 已有自己手势的元素一律不接管 */
-  var SKIP='a,button,input,textarea,select,img,video,audio,canvas,[contenteditable="true"],.mdr pre.md-cb,.mdr table,.m-quote,.m-file,.m-imgs,.vm-stack,.vmsg,.ibvb,.think,.m-alt,.m-ed,.m-time,.gen-photo,.gp-prbtn,.ws-op-card,.ws-file-card,.lk-card,.ask-card,.pr-card,.snd-card,.chat-music-card,.m-stack';
+  var SKIP='a,button,input,textarea,select,img,video,audio,canvas,[contenteditable="true"],.mdr pre.md-cb,.mdr table,.m-quote,.m-file,.m-imgs,.vm-stack,.vmsg,.ibvb,.think,.m-alt,.m-ed,.m-time,.gen-photo,.gp-prbtn,.ws-op-card,.ws-file-card,.lk-card,.ask-card,.pr-card,.snd-card,.chat-music-card,.m-stack,.m-avaslot,.m-ava,.system-nudge-bubble';
+  var BLOCK='p,li,h1,h2,h3,h4,h5,h6,blockquote,pre,table,ul,ol,hr';
   var IC='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5.5v13"/><path d="M11 8h7M11 12h7M11 16h4.5"/></svg>';
+  function textOf(el){
+    if(!el)return '';
+    var s=('innerText' in el)?el.innerText:el.textContent;
+    return String(s||'').replace(/\u00a0/g,' ').replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();
+  }
+  /* 手指落在哪个独立子块上，就只引用哪个子块 */
+  function blockOf(t,bub){
+    var txt=bub.querySelector('.m-text');if(!txt)return null;
+    var seg=t&&t.closest?t.closest('.bs-seg'):null;
+    if(seg&&txt.contains(seg))return {el:seg,kind:'seg'};/* 分段对话：一个 .bs-seg 就是一个子块 */
+    var n=t;
+    while(n&&n!==txt&&txt.contains(n)){
+      if(n.nodeType===1&&n.matches&&n.matches(BLOCK))return {el:n,kind:'block'};/* Markdown 段落 / 列表 / 引用 */
+      n=n.parentNode;
+    }
+    return {el:txt,kind:'text'};/* 没拆块时退回整条正文 */
+  }
   function pick(t){
     var row=t&&t.closest?t.closest('.mrow'):null;
     if(!row||row.classList.contains('markrow')||row.classList.contains('ibcl-row')||row.classList.contains('alt-view'))return null;
@@ -52530,11 +52576,15 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     var wrap=null,ch=row.children;
     for(var i=0;i<ch.length;i++)if(ch[i].classList&&ch[i].classList.contains('m-body')){wrap=ch[i];break}
     if(!wrap)return null;
-    return {row:row,wrap:wrap,bub:bub,id:bub.dataset.id};
+    var b=blockOf(t,bub);if(!b)return null;
+    return {row:row,wrap:wrap,bub:bub,id:bub.dataset.id,drag:(b.kind==='text'?wrap:b.el),text:textOf(b.el)};
   }
   function ind(row){
     if(row._ibSwInd&&row._ibSwInd.parentNode===row)return row._ibSwInd;
     var d=document.createElement('div');d.className='ib-sw-ind';d.innerHTML=IC;row.appendChild(d);row._ibSwInd=d;return d;
+  }
+  function place(s){/* 引用图标对齐到被拖的那一块，而不是整行的中点 */
+    try{var rr=s.row.getBoundingClientRect(),br=s.drag.getBoundingClientRect();s.ind.style.top=(br.top-rr.top+br.height/2)+'px'}catch(e){s.ind.style.top=''}
   }
   function start(e){
     S=null;
@@ -52542,9 +52592,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     if(document.body.classList.contains('sheet-on'))return;
     try{if(typeof _selMode!=='undefined'&&_selMode)return}catch(err){}
     var t=e.target;if(t&&t.closest&&t.closest(SKIP))return;
-    var p=pick(t);if(!p)return;
+    var p=pick(t);if(!p||!p.text)return;
     p.x0=e.touches[0].clientX;p.y0=e.touches[0].clientY;p.pull=0;p.locked=false;
-    p.row.classList.add('ib-sw-row');p.wrap.classList.add('ib-sw-drag');p.ind=ind(p.row);
+    p.ind=ind(p.row);p.row.classList.add('ib-sw-row');
+    if(p.drag!==p.wrap)p.drag.classList.add('ib-sw-seg');
+    p.drag.classList.add('ib-sw-drag');place(p);
     S=p;
   }
   function move(e){
@@ -52560,41 +52612,204 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       var abs=Math.abs(dx);
       var pull=abs<=TH?abs:TH+Math.pow(abs-TH,.72);
       S.pull=Math.min(pull,MAX);
-      S.wrap.style.transform='translateX(-'+S.pull+'px)';
+      S.drag.style.transform='translateX(-'+S.pull+'px)';
       if(S.ind){S.ind.style.opacity=Math.min(abs/TH,1);S.ind.classList.toggle('active',abs>=TH)}
       if(e.cancelable)e.preventDefault();
     }
   }
+  function cleanup(s){
+    try{s.row.classList.remove('ib-sw-row');s.drag.classList.remove('ib-sw-seg');s.drag.style.transition='';s.drag.style.transform='';if(s.ind)s.ind.style.top=''}catch(e){}
+  }
   function end(cancel){
     var s=S;S=null;if(!s)return;
-    s.wrap.classList.remove('ib-sw-drag');
+    s.drag.classList.remove('ib-sw-drag');
     if(s.locked&&s.pull>0){
-      s.wrap.style.transition='transform .28s cubic-bezier(.18,.89,.32,1.2)';
-      s.wrap.style.transform='translateX(0px)';
+      s.drag.style.transition='transform .28s cubic-bezier(.18,.89,.32,1.2)';
+      s.drag.style.transform='translateX(0px)';
       _clickOff=Date.now()+360;
-      setTimeout(function(){try{s.row.classList.remove('ib-sw-row');s.wrap.style.transition='';s.wrap.style.transform=''}catch(e){}},300);
-    }else s.row.classList.remove('ib-sw-row');
+      setTimeout(function(){cleanup(s)},300);
+    }else cleanup(s);
     if(s.ind){s.ind.style.opacity=0;s.ind.classList.remove('active')}
     if(cancel||s.pull<TH*GO)return;
     try{if(navigator.vibrate)navigator.vibrate(12)}catch(e){}
     quote(s);
   }
+  function applyQuote(q){/* 上游 setQuote 会截到 120 字；这里把整块文字补回引用条与 _quote */
+    try{setQuote(q)}catch(e){return}
+    try{
+      if(typeof _quote==='undefined'||!_quote)return;
+      var full=String(q.content||'').replace(/\s+/g,' ').trim();
+      _quote.text=full;
+      var bar=document.getElementById('cv-quote-t');
+      if(bar){var old=bar.textContent||'',p=old.indexOf('：');bar.textContent=(p>=0?old.slice(0,p):'')+'：'+full}
+    }catch(e){}
+  }
   function quote(s){
-    if(typeof setQuote!=='function')return;
+    if(typeof setQuote!=='function'||!s.text)return;
     var m=null;
     try{if(typeof _msgs!=='undefined'&&_msgs&&_msgs.length)m=_msgs.find(function(x){return x&&x.id===s.id})||null}catch(e){}
-    if(!m){var tx=s.bub.querySelector('.m-text');m={id:s.id,role:s.row.classList.contains('user')?'user':'assistant',content:tx?String(tx.textContent||'').replace(/\s+/g,' ').trim():''}}
+    /* 复制消息对象，只把 content 换成手指所在子块的文字；姓名/角色/发送者等字段照旧，setQuote 的名字不会错 */
+    var q=m?Object.assign({},m,{content:s.text}):{id:s.id,role:s.row.classList.contains('user')?'user':'assistant',content:s.text};
+    if(!m)try{if(typeof _activeCfg!=='undefined'&&_activeCfg&&typeof cfgName==='function')q.senderName=cfgName(_activeCfg)||'AI'}catch(e){}
     try{
       if(typeof _cvHist!=='undefined'&&_cvHist&&typeof _activeCfg!=='undefined'&&_activeCfg&&typeof openConv==='function')
-        Promise.resolve(openConv(_activeCfg,(typeof _activeThread!=='undefined'?_activeThread:null))).then(function(){setQuote(m)}).catch(function(){});
-      else setQuote(m);
-    }catch(e){try{setQuote(m)}catch(e2){}}
+        Promise.resolve(openConv(_activeCfg,(typeof _activeThread!=='undefined'?_activeThread:null))).then(function(){applyQuote(q)}).catch(function(){});
+      else applyQuote(q);
+    }catch(e){try{applyQuote(q)}catch(e2){}}
   }
   box.addEventListener('click',function(e){if(Date.now()<_clickOff){e.stopPropagation();e.preventDefault()}},true);
   box.addEventListener('touchstart',start,{passive:true});
   box.addEventListener('touchmove',move,{passive:false});
   box.addEventListener('touchend',function(){end(false)},{passive:true});
   box.addEventListener('touchcancel',function(){end(true)},{passive:true});
+})();
+</script>
+
+<script id="ib-avatar-nudge">
+/* 拍一拍：工具库 useDoubleTap + 聊天气泡双方头像双击抖动 / 触感震动 / 居中系统提示
+   沿用外挂样式层做法：不动上游 buildMsgEl / renderAiBody / drawConv 的源码，
+   只在末尾追加工具库与 #cv-msgs 事件委托，drawConv 包一层让系统提示重画后还在。 */
+(function(){
+  'use strict';
+  var KEY='ib_nudge_items',SKEY='ib_nudge_suffix',CAP=40;
+  var box=document.getElementById('cv-msgs');if(!box)return;
+
+  /* ===== 2. 工具库：useDoubleTap（双击检测 Hook 的原生等价实现） ===== */
+  var IBUtil=window.IBUtil=window.IBUtil||{};
+  IBUtil.useDoubleTap=function(callback,delay){
+    var lastTapTime=0;delay=delay||300;
+    return function(e){
+      var currentTime=Date.now(),tapLength=currentTime-lastTapTime;
+      if(tapLength<delay){callback(e);lastTapTime=0}/* 同一毫秒内连点也算双击 */
+      else lastTapTime=currentTime;
+    };
+  };
+  IBUtil.vibrate=function(ms){try{if(navigator.vibrate)navigator.vibrate(ms)}catch(e){}};
+  window.useDoubleTap=IBUtil.useDoubleTap;
+
+  /* ===== 本机存取：系统提示与自定义后缀 ===== */
+  function read(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v}catch(e){return d}}
+  function write(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+  function suffix(){return String(read(SKEY,'')||'').slice(0,40)}
+  function setSuffix(v){write(SKEY,String(v||'').slice(0,40))}
+  function items(){var a=read(KEY,[]);return Array.isArray(a)?a:[]}
+  function saveItems(a){write(KEY,a.slice(-CAP))}
+  function convKey(){try{if(typeof _activeCfg!=='undefined'&&_activeCfg&&typeof _convKey==='function')return _convKey(_activeCfg)}catch(e){}return ''}
+  function anchor(){try{if(typeof _msgs!=='undefined'&&_msgs&&_msgs.length){for(var i=_msgs.length-1;i>=0;i--)if(_msgs[i]&&_msgs[i].id)return String(_msgs[i].id)}}catch(e){}return ''}
+  function who(row){
+    if(row.classList.contains('user'))return '自己';
+    var m=null,bub=row.querySelector('.m[data-id]'),fb='AI';
+    if(bub)try{if(typeof _msgs!=='undefined'&&_msgs)m=_msgs.find(function(x){return x&&x.id===bub.dataset.id})||null}catch(e){}
+    try{if(typeof _activeCfg!=='undefined'&&_activeCfg&&typeof cfgName==='function')fb=cfgName(_activeCfg)||'AI'}catch(e){}
+    try{if(typeof _msgNmM==='function')return _msgNmM(m||{},fb)}catch(e){}
+    return fb;
+  }
+  function textOf(name,suf){return '你拍了拍'+(name==='自己'?'自己':'「'+name+'」')+String(suf||'').trim()}
+
+  /* ===== 3. 聊天流里的居中系统提示 ===== */
+  function bubble(it){
+    var d=document.createElement('div');d.className='system-nudge-bubble';d.dataset.nudge=it.id;d.dataset.after=it.after||'';
+    var s=document.createElement('span');s.className='system-nudge-text';s.textContent=it.text;
+    s.title='点这里填写拍一拍后缀';d.appendChild(s);return d;
+  }
+  function anchorRow(id){
+    if(!id)return null;
+    var list=box.querySelectorAll('.mrow .m[data-id]');
+    for(var i=0;i<list.length;i++)if(list[i].dataset.id===id)return list[i].closest('.mrow')||null;
+    return null;
+  }
+  function mount(it){
+    if(it.key&&it.key!==convKey())return null;
+    var all=box.querySelectorAll('.system-nudge-bubble');
+    for(var i=0;i<all.length;i++)if(all[i].dataset.nudge===it.id)return all[i];
+    var d=bubble(it),r=anchorRow(it.after),at=null;
+    if(r&&r.parentNode===box){
+      at=r.nextSibling;
+      /* 同一锚点行后面已有提示时依次往后让，保证按时间顺序排列 */
+      while(at&&at.classList&&at.classList.contains('system-nudge-bubble')&&at.dataset.after===d.dataset.after)at=at.nextSibling;
+    }
+    if(at)box.insertBefore(d,at);else box.appendChild(d);
+    return d;
+  }
+  function restore(){items().forEach(mount)}
+  /* 上游重画（drawConv / openConv 的 innerHTML=''）之后把提示补回原位 */
+  try{
+    var _origDraw=window.drawConv;
+    if(typeof _origDraw==='function')window.drawConv=function(){var r=_origDraw.apply(this,arguments);try{restore()}catch(e){}return r};
+  }catch(e){}
+  try{
+    if(typeof MutationObserver!=='undefined')new MutationObserver(function(){
+      var a=items(),need=false;
+      for(var i=0;i<a.length;i++)if(!(a[i].key&&a[i].key!==convKey())){
+        var found=false,all=box.querySelectorAll('.system-nudge-bubble');
+        for(var j=0;j<all.length;j++)if(all[j].dataset.nudge===a[i].id){found=true;break}
+        if(!found){need=true;break}
+      }
+      if(need)restore();
+    }).observe(box,{childList:true});
+  }catch(e){}
+  setTimeout(restore,1200);
+
+  function nudge(row){
+    var suf=suffix(),name=who(row);
+    var it={id:'n'+Date.now()+Math.random().toString(36).slice(2,6),key:convKey(),after:anchor(),
+      text:textOf(name,suf),name:name,suf:suf,ts:Date.now()};
+    var a=items();a.push(it);saveItems(a);
+    mount(it);
+    try{box.scrollTop=box.scrollHeight}catch(e){}
+    try{if(typeof pinBottom==='function')pinBottom()}catch(e){}
+  }
+
+  /* ===== 后缀填写：点系统提示即开 ===== */
+  function editor(){
+    var sh=document.getElementById('sheet-ibnudge');
+    if(!sh){
+      sh=document.createElement('div');sh.className='sheet';sh.id='sheet-ibnudge';
+      sh.innerHTML='<h3>拍一拍后缀</h3><div class="nudge-row"><input class="nudge-in" id="ib-nudge-in" type="text" maxlength="40" placeholder="例如：的头 / 的肩膀（留空＝不显示）"><button class="nudge-go" id="ib-nudge-go" type="button">保存</button></div><div class="nudge-tip">双击聊天里任意一方的头像即可拍一拍；点那条「拍了拍」提示能随时回来改后缀。</div>';
+      document.body.appendChild(sh);
+      document.getElementById('ib-nudge-go').addEventListener('click',function(){
+        setSuffix(document.getElementById('ib-nudge-in').value||'');
+        try{closeSheets()}catch(e){}
+        try{toast('拍一拍后缀已保存')}catch(e){}
+      });
+    }
+    document.getElementById('ib-nudge-in').value=suffix();
+    try{openSheet('sheet-ibnudge')}catch(e){sh.classList.add('open');var sc=document.getElementById('sheet-scrim');if(sc)sc.classList.add('show')}
+  }
+  box.addEventListener('click',function(e){
+    var b=e.target&&e.target.closest?e.target.closest('.system-nudge-bubble'):null;
+    if(b){e.stopPropagation();editor()}
+  });
+
+  /* ===== 聊天气泡组件：双方头像升级为带双击抖动 + 触感震动的交互 ===== */
+  try{
+    var _origAva=window._avaCircle;
+    if(typeof _origAva==='function')window._avaCircle=function(){
+      var d=_origAva.apply(this,arguments);
+      try{d.classList.add('avatar');d.title='双击头像拍一拍'}catch(e){}
+      return d;
+    };
+  }catch(e){}
+  function fire(av){
+    if(document.body.classList.contains('sheet-on'))return;
+    try{if(typeof _selMode!=='undefined'&&_selMode)return}catch(e){}
+    var row=av.closest('.mrow');if(!row)return;
+    av.classList.add('avatar');av.classList.remove('avatar-shake');
+    void av.offsetWidth;/* 重启动画 */
+    av.classList.add('avatar-shake');
+    setTimeout(function(){av.classList.remove('avatar-shake')},460);
+    IBUtil.vibrate(15);
+    nudge(row);
+  }
+  /* 事件委托：动态渲染的头像不用逐个绑事件，每个头像各持一份 useDoubleTap 闭包 */
+  box.addEventListener('click',function(e){
+    var av=e.target&&e.target.closest?e.target.closest('.m-avaslot .m-ava'):null;
+    if(!av||!box.contains(av))return;
+    if(!av._ibNudgeTap)av._ibNudgeTap=IBUtil.useDoubleTap(function(){fire(av)},300);
+    av._ibNudgeTap(e);
+  });
+  /* 对外留一个调试/复用口 */
+  window.IBNudge={fire:fire,suffix:suffix,setSuffix:setSuffix,items:items,restore:restore,useDoubleTap:IBUtil.useDoubleTap};
 })();
 </script>
 </body>
