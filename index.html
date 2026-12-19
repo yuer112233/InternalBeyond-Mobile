@@ -52498,5 +52498,104 @@ window._mui={accPaint:accPaint,accGate:accGate,liked:function(src,id,yes){try{LK
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 </script>
+
+<script id="ib-swipe-quote">
+/* 外挂样式层 · Custom CSS Override —— 滑动引用（水水 useSwipeToReply 的等价实现）
+   不改上游 .mrow / .m-body / buildMsgEl / pressable / msgActions 的任何结构与代码：
+   只在文件末尾追加这一个自包含块，注入覆盖样式 + 在 #cv-msgs 上做事件委托；
+   命中阈值时复用上游 setQuote(m) 挂引用条，看历史时与「引用」菜单一样先回最新。 */
+(function(){
+  var CSS=[
+    '#conv #cv-msgs .mrow{position:relative;overflow:visible;touch-action:pan-y}',
+    '#conv #cv-msgs .mrow:has(.mdr pre.md-cb,.mdr table){touch-action:auto}',
+    '#conv #cv-msgs .mrow.ib-sw-row>.m-body{will-change:transform;transition:transform .25s cubic-bezier(.18,.89,.32,1.25)}',
+    '#conv #cv-msgs .mrow.ib-sw-row>.m-body.ib-sw-drag{transition:none}',
+    'body.ib-reduce #conv #cv-msgs .mrow.ib-sw-row>.m-body{transition:none}',
+    '.ib-sw-ind{position:absolute;right:2px;top:50%;transform:translateY(-50%) scale(.7);width:32px;height:32px;border-radius:50%;background:rgba(var(--b1,114,168,216),.15);color:var(--acc);display:flex;align-items:center;justify-content:center;opacity:0;transition:all .15s ease;pointer-events:none;z-index:2}',
+    '.ib-sw-ind.active{opacity:1;transform:translateY(-50%) scale(1.05);background:var(--acc);color:#fff}',
+    '.ib-sw-ind svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}',
+    'body.ib-reduce .ib-sw-ind{transition:none}'
+  ].join('\n');
+  try{var st=document.createElement('style');st.id='ib-swipe-quote-css';st.textContent=CSS;document.head.appendChild(st)}catch(e){}
+
+  var TH=64,MAX=96,LOCK=6,GO=.9,S=null,_clickOff=0;
+  var box=document.getElementById('cv-msgs');if(!box)return;
+  /* 气泡内可交互 / 需横向滚动 / 已有自己手势的元素一律不接管 */
+  var SKIP='a,button,input,textarea,select,img,video,audio,canvas,[contenteditable="true"],.mdr pre.md-cb,.mdr table,.m-quote,.m-file,.m-imgs,.vm-stack,.vmsg,.ibvb,.think,.m-alt,.m-ed,.m-time,.gen-photo,.gp-prbtn,.ws-op-card,.ws-file-card,.lk-card,.ask-card,.pr-card,.snd-card,.chat-music-card,.m-stack';
+  var IC='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5.5v13"/><path d="M11 8h7M11 12h7M11 16h4.5"/></svg>';
+  function pick(t){
+    var row=t&&t.closest?t.closest('.mrow'):null;
+    if(!row||row.classList.contains('markrow')||row.classList.contains('ibcl-row')||row.classList.contains('alt-view'))return null;
+    var bub=row.querySelector('.m[data-id]');if(!bub||!bub.dataset.id)return null;
+    var wrap=null,ch=row.children;
+    for(var i=0;i<ch.length;i++)if(ch[i].classList&&ch[i].classList.contains('m-body')){wrap=ch[i];break}
+    if(!wrap)return null;
+    return {row:row,wrap:wrap,bub:bub,id:bub.dataset.id};
+  }
+  function ind(row){
+    if(row._ibSwInd&&row._ibSwInd.parentNode===row)return row._ibSwInd;
+    var d=document.createElement('div');d.className='ib-sw-ind';d.innerHTML=IC;row.appendChild(d);row._ibSwInd=d;return d;
+  }
+  function start(e){
+    S=null;
+    if(!e.touches||e.touches.length!==1)return;
+    if(document.body.classList.contains('sheet-on'))return;
+    try{if(typeof _selMode!=='undefined'&&_selMode)return}catch(err){}
+    var t=e.target;if(t&&t.closest&&t.closest(SKIP))return;
+    var p=pick(t);if(!p)return;
+    p.x0=e.touches[0].clientX;p.y0=e.touches[0].clientY;p.pull=0;p.locked=false;
+    p.row.classList.add('ib-sw-row');p.wrap.classList.add('ib-sw-drag');p.ind=ind(p.row);
+    S=p;
+  }
+  function move(e){
+    if(!S)return;
+    if(!e.touches||e.touches.length!==1){end(true);return}
+    var t=e.touches[0];if(!t)return;
+    var dx=t.clientX-S.x0,dy=t.clientY-S.y0;
+    if(!S.locked){
+      if(Math.abs(dx)>LOCK&&Math.abs(dx)>Math.abs(dy))S.locked=true;
+      else if(Math.abs(dy)>LOCK)return;
+    }
+    if(S.locked&&dx<0){
+      var abs=Math.abs(dx);
+      var pull=abs<=TH?abs:TH+Math.pow(abs-TH,.72);
+      S.pull=Math.min(pull,MAX);
+      S.wrap.style.transform='translateX(-'+S.pull+'px)';
+      if(S.ind){S.ind.style.opacity=Math.min(abs/TH,1);S.ind.classList.toggle('active',abs>=TH)}
+      if(e.cancelable)e.preventDefault();
+    }
+  }
+  function end(cancel){
+    var s=S;S=null;if(!s)return;
+    s.wrap.classList.remove('ib-sw-drag');
+    if(s.locked&&s.pull>0){
+      s.wrap.style.transition='transform .28s cubic-bezier(.18,.89,.32,1.2)';
+      s.wrap.style.transform='translateX(0px)';
+      _clickOff=Date.now()+360;
+      setTimeout(function(){try{s.row.classList.remove('ib-sw-row');s.wrap.style.transition='';s.wrap.style.transform=''}catch(e){}},300);
+    }else s.row.classList.remove('ib-sw-row');
+    if(s.ind){s.ind.style.opacity=0;s.ind.classList.remove('active')}
+    if(cancel||s.pull<TH*GO)return;
+    try{if(navigator.vibrate)navigator.vibrate(12)}catch(e){}
+    quote(s);
+  }
+  function quote(s){
+    if(typeof setQuote!=='function')return;
+    var m=null;
+    try{if(typeof _msgs!=='undefined'&&_msgs&&_msgs.length)m=_msgs.find(function(x){return x&&x.id===s.id})||null}catch(e){}
+    if(!m){var tx=s.bub.querySelector('.m-text');m={id:s.id,role:s.row.classList.contains('user')?'user':'assistant',content:tx?String(tx.textContent||'').replace(/\s+/g,' ').trim():''}}
+    try{
+      if(typeof _cvHist!=='undefined'&&_cvHist&&typeof _activeCfg!=='undefined'&&_activeCfg&&typeof openConv==='function')
+        Promise.resolve(openConv(_activeCfg,(typeof _activeThread!=='undefined'?_activeThread:null))).then(function(){setQuote(m)}).catch(function(){});
+      else setQuote(m);
+    }catch(e){try{setQuote(m)}catch(e2){}}
+  }
+  box.addEventListener('click',function(e){if(Date.now()<_clickOff){e.stopPropagation();e.preventDefault()}},true);
+  box.addEventListener('touchstart',start,{passive:true});
+  box.addEventListener('touchmove',move,{passive:false});
+  box.addEventListener('touchend',function(){end(false)},{passive:true});
+  box.addEventListener('touchcancel',function(){end(true)},{passive:true});
+})();
+</script>
 </body>
 </html>
