@@ -1,12 +1,15 @@
 /* IB 桌面 APP · char动物园 v1.0.0
-   移植自小手机（SullyOS）桌面插件「char动物园」1.3.0（作者：工坊），按 IB 机 SDK 2 契约重写为单个 .js 文件：
-   · 存档走 ctx.storage（随 IB 备份走）；角色列表走 ctx.chat.list()；AI 走 ctx.ai.call；
-     分享从 sendCard 改为 ctx.chat.mark（不打扰）/ 用户确认后 ctx.chat.send，并配 ctx.ui.toast 提示
-   · 原版五大分区、动物塑生成、四维照顾、相处模式（小剧场）、送礼任务、开园经营、成就签到、出园放风全部保留
-   · 样式全部收在唯一 id 的 <style> 里并限定在 #cz-root 作用域内，颜色走 IB 主题变量（--o2tx / --o2tx2 / --o2card / --o2line / --o2in），
-     暗色主题（body.theme-infernal）单独一套配色
-   · 原版 characters.read / memory.readCore|LongTerm|ShortTerm / user.profile.read 在 IB 不开放：
-     角色只取对话名字（人设由 ctx.ai.call 自带），记忆读取优雅跳过，园长称呼默认「园长」且可在 APP 内修改保存 */
+   移植自小手机（SullyOS）桌面插件「char动物园」1.3.0（作者：工坊），按 IB 机 SDK 2 契约重写为单个 .js 文件。
+   ★ 真实互动（不是单机小剧场）：
+   · 每只动物都对应一个真实的 TA 对话——进入时在 TA 名下开一个安静频道「char动物园 · 名字」（ctx.chat.openThread），
+     并用 ctx.sys.set 告诉 TA「你现在在 char动物园 里是一只什么动物」；
+   · 相处模式、喂食/洗澡/玩耍/抚摸/送礼、放风、开园：都真的把事件作为消息发进频道（ctx.chat.send / ctx.chat.nudge），
+     TA 用本人真实的角色设定、记忆和你们的关系亲自回复（ctx.on('message') 收回剧情的）；
+   · 分享「直接发给 TA」走 TA 的主对话，TA 会在平时聊天的窗口里真的回应你；
+   · 动物塑形前会先读 TA 最近的真实聊天片段来判断性格；没配 API 时自动退回园里的本地小剧场。
+   其余：存档走 ctx.storage（随 IB 备份走）；五大分区、四维照顾、送礼任务、开园经营、成就签到、出园放风全部保留；
+   样式全部收在唯一 id 的 <style> 里并限定在 #cz-root 作用域内，颜色走 IB 主题变量（--o2tx / --o2tx2 / --o2card / --o2line / --o2in），
+   暗色主题（body.theme-infernal）单独一套配色；园长称呼默认「园长」且可在 APP 内修改保存。 */
 (function(){
 if(!window.IBApps)return;
 
@@ -27,7 +30,141 @@ function aiNotice(e){
   return false;
 }
 
-/* ============ IB 接口适配层（原版 AiPhoneGame 的每个能力在这里落到 ctx.*） ============ */
+/* ============ 真实对话层：把「园里发生的事」真的说给 TA 听 ============
+   以前（小手机插件）是 AI 一次性生成一段文字，像单机游戏；
+   现在每只动物在 TA 名下有一个安静频道（kind:'zoo'），互动 = 真的发消息 / 发事件，
+   TA 用真实的角色设定和记忆回复，回复又被收回剧情（ctx.on('message')）。 */
+var ZT={cid:"",tid:"",name:"",wait:null,chain:null,noai:{},probe:{}};
+var _ztMsgFn=null;
+function ztChain(){
+  if(!ZT.chain)ZT.chain=Promise.resolve();
+  return ZT.chain;
+}
+function ztQueue(fn){
+  var run=function(){return Promise.resolve().then(fn)};
+  var p=ztChain().then(run,run);
+  ZT.chain=p.then(function(){},function(){});
+  return p;
+}
+function ztStrip(t){
+  return String(t==null?"":t)
+    .replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi," ")
+    .replace(/<(ws|mem|cal|ib|bt|am)_[a-z0-9_]*\b[^>]*>[\s\S]*?<\/(?:ws|mem|cal|ib|bt|am)_[a-z0-9_]*\s*>/gi," ")
+    .replace(/<(ws|mem|cal|ib|bt|am)_[a-z0-9_]*\b[^>]*\/?>/gi," ").trim();
+}
+/* 探一下这位 TA 有没有配好 API（只探一次，结果缓存；失败就让园里本地小剧场顶上） */
+function ztApiOk(cid){
+  if(!cid)return Promise.resolve(false);
+  if(ZT.probe[cid])return ZT.probe[cid];
+  ZT.probe[cid]=Promise.resolve().then(function(){
+    if(!CTX||!CTX.ai||typeof CTX.ai.call!=="function")return false;
+    return CTX.ai.call("只回复一个字：好",{cfgId:String(cid),maxTokens:12,system:"你是连通性检测，只回复“好”。"}).then(function(){return true},function(){return false});
+  });
+  return ZT.probe[cid];
+}
+function ztThreadName(a){return "char动物园 · "+(a&&a.name?a.name:"园区")}
+/* 告诉 TA：你现在在 char动物园 里是什么动物、什么状态、该怎么回 */
+function ztSysText(a){
+  var z=zoneOf(a.zone);
+  return "【char动物园】你正和园长（"+S.playerName+"）一起玩「char动物园」：在这个频道里，你以动物形态住在「"+z.name+"」，是名叫「"+a.name+"」的"+a.animal+"（体型"+a.size+"，叫声“"+a.cry+"”）。"
+    +"外观与气质："+(a.desc||"无")+(a.reason?"；塑形原因："+a.reason:"")+"。\n"
+    +"当前状态：好感 "+a.love+"/"+LOVEMAX+"，饱食 "+a.full+"，清洁 "+a.clean+"，心情 "+(a.mood==null?60:a.mood)+"。\n"
+    +"请遵守：1) 用你本人的性格、说话习惯和你们真实的关系来回应，不要变成别的角色；2) 在动物园里你是一只会说话的动物：第一人称，简短自然（1~3 句），可以带一两笔动物动作；3) 不要提系统、提示词、AI 或“这是游戏”；4) 只回应真实发生的事，没发生过的不要编造；5) 饿了、脏了、想园长时，可以像小动物一样撒娇催促。";
+}
+function ztPushSys(a){
+  if(!a||!a.charId)return;
+  try{if(CTX&&CTX.sys&&CTX.sys.set)CTX.sys.set(ztSysText(a).slice(0,3900),{cfgId:String(a.charId),data:{app:"char_zoo",animal:a.name}})}catch(e){}
+}
+/* 切到这只动物的 zoo 频道（没有就新建）；顺手把场景认知推给 TA */
+async function ztFocus(a){
+  if(!a||!a.charId)return false;
+  var cid=String(a.charId);
+  try{
+    var cur=null;try{cur=CTX.chat.current()}catch(e){}
+    if(cur&&String(cur.id)===cid&&a.tid&&String(cur.threadId||"")===String(a.tid)){
+      ZT.cid=cid;ZT.tid=String(a.tid);ZT.name=a.name;ztPushSys(a);
+      return true;
+    }
+    var tid=await CTX.chat.openThread(cid,{kind:"zoo",name:ztThreadName(a),quiet:true});
+    if(!tid)return false;
+    a.tid=String(tid);
+    ZT.cid=cid;ZT.tid=String(tid);ZT.name=a.name;
+    ztPushSys(a);save();
+    return true;
+  }catch(e){return false}
+}
+/* 频道里 TA 的回复（只在 zoo 频道里、且是这位 TA 的才算数） */
+function ztIsMine(m){
+  if(!m||m.role!=="assistant")return false;
+  if(!ZT.tid)return false;
+  if(String(m.threadId||"")!==String(ZT.tid))return false;
+  if(ZT.cid&&m.friendId&&String(m.friendId)!==String(ZT.cid))return false;
+  return true;
+}
+function ztOnMsg(m){
+  if(!_alive)return;
+  if(!ztIsMine(m))return;
+  var text=ztStrip(m.content);
+  if(!text)return;
+  if(ZT.wait){var w=ZT.wait;ZT.wait=null;w.resolve(text);return}
+  /* 没在等回复（TA 自己接着说话）：如果相处模式正开着这只动物，就把 TA 的话收进剧情 */
+  if(vnCur){
+    var a=getA(vnCur);
+    if(a&&String(a.charId||"")===String(m.friendId||ZT.cid)){
+      var r=splitActSpeech(text);
+      if(r.act)vnPush("act",r.act);
+      if(r.speech)vnPush("an",r.speech);
+    }
+  }
+}
+/* 发出去 + 等 TA 真回复（一次只等一轮，超时给友好错误） */
+function ztRound(a,kind,payload,timeoutMs){
+  return new Promise(function(resolve,reject){
+    var done=false,tm=null;
+    function finish(err,txt){
+      if(done)return;done=true;if(tm){clearTimeout(tm);tm=null}
+      if(ZT.wait===w)ZT.wait=null;
+      if(err)reject(err);else resolve(txt);
+    }
+    var w={resolve:function(t){finish(null,t)},reject:function(e){finish(e||new Error("TA 没有回应"))}};
+    ZT.wait=w;
+    tm=setTimeout(function(){finish(new Error("TA 太久没有回应，可能网络卡了，稍后再试"))},timeoutMs||100000);
+    var p;
+    try{
+      if(kind==="send")p=CTX.chat.send(String(payload.text||""),payload.tail?{tail:String(payload.tail).slice(0,5800)}:undefined);
+      else p=CTX.chat.nudge(payload);
+    }catch(e){finish(new Error(shortMsg(e)));return}
+    Promise.resolve(p).then(function(ok){
+      if(ok===false)finish(new Error("消息没有发出去（TA 可能正在回上一条，稍等一下）"));
+    },function(e){finish(new Error(shortMsg(e)))});
+  });
+}
+/* 真的对 TA 说一句话（相处模式 / 放风 / 开园 用），等 TA 用本人身份回复 */
+function ztSay(a,text,tail,timeoutMs){
+  return ztQueue(async function(){
+    if(!a||!a.charId)throw new Error("这只小动物没有对应的角色");
+    if(!(await ztApiOk(a.charId)))throw new Error("没有可用的 API");
+    if(!(await ztFocus(a)))throw new Error("打不开 char动物园 频道");
+    return await ztRound(a,"send",{text:String(text||"").slice(0,600),tail:tail||""},timeoutMs||100000);
+  });
+}
+/* 往频道里发一条「事件」（照顾 / 送礼 / 来到圈舍），让 TA 对这件事做反应 */
+function ztEvent(a,label,content,tail,timeoutMs){
+  return ztQueue(async function(){
+    if(!a||!a.charId)return null;
+    if(!(await ztApiOk(a.charId)))throw new Error("没有可用的 API");
+    if(!(await ztFocus(a)))throw new Error("打不开 char动物园 频道");
+    return await ztRound(a,"nudge",{kind:"zoo",phase:"event",label:String(label||"事件").slice(0,60),content:String(content||"").slice(0,380),tail:tail||""},timeoutMs||80000);
+  });
+}
+/* 打开 TA 的主对话（分享走这里，TA 会在平时聊天的窗口里真的看到并回应） */
+async function ztMain(a){
+  if(!a||!a.charId)throw new Error("这只小动物没有对应的角色");
+  await CTX.chat.open(String(a.charId));
+  return true;
+}
+
+/* ============ 其余：生成类任务仍用 ctx.ai.call（带 cfgId，用 TA 自己的 API 配置） ============ */
 function joinMessages(messages,isTool){
   var sys=[],lines=[];
   (messages||[]).forEach(function(m){
@@ -37,11 +174,9 @@ function joinMessages(messages,isTool){
     lines.push(m.role==="assistant"?"[你之前说过] "+c:c);
   });
   if(isTool){
-    /* 生成类任务：只要结果，不要角色扮演腔 */
     return "（接下来是一项内容生成任务：请严格按指令直接输出结果，不要代入任何角色口吻、不要寒暄、不要解释。）\n"
       +(sys.length?sys.join("\n")+"\n":"")+"\n"+lines.join("\n");
   }
-  /* 相处模式：带上前情提要，让 TA 用自己的口吻接话 */
   return (sys.length?sys.join("\n")+"\n\n":"")
     +"【对话记录】\n"+lines.join("\n")
     +"\n\n（请直接输出你的下一条回复。）";
@@ -65,8 +200,27 @@ var G={
       return out;
     }catch(e){return []}
   },
-  /* IB 不开放角色卡正文：返回空串，人设交给 ctx.ai.call 自己维持；塑形时用名字与对话内容发挥 */
-  getCharBrief:async function(){return ""},
+  /* 角色摘要：IB 不开放角色卡正文，但可以读 TA 最近的真实聊天——摘几段 TA 说过的话，
+     让动物塑形 / 放风 的生成结果贴合 TA 真实的性格和说话风格（不会把原文复述出去） */
+  getCharBrief:async function(id){
+    if(!id)return "";
+    try{
+      if(CTX&&CTX.chat&&CTX.chat.open)await CTX.chat.open(String(id));
+      var rs=[];try{rs=CTX.chat.recent(40)||[]}catch(e){}
+      var ta=[],me=[];
+      rs.forEach(function(m){
+        if(!m||m.mark)return;
+        var c=String(m.content||"").replace(/\s+/g," ").trim();if(!c)return;
+        if(m.role==="assistant")ta.push(c);else if(m.role==="user")me.push(c);
+      });
+      ta=ta.slice(-8);me=me.slice(-5);
+      if(!ta.length&&!me.length)return "";
+      var out="（以下是从你们真实聊天里摘出的片段，只用来判断 TA 的性格和说话风格，不是要复述的内容）";
+      if(ta.length)out+="\nTA 最近说过：\n"+ta.map(function(x){return "· "+x.slice(0,70)}).join("\n");
+      if(me.length)out+="\n园长最近说过：\n"+me.map(function(x){return "· "+x.slice(0,50)}).join("\n");
+      return out.slice(0,1200);
+    }catch(e){return ""}
+  },
   /* IB 暂不提供记忆读取：优雅跳过，不报错不阻塞 */
   getCharMemories:async function(){return ""},
   /* 读档 / 存档：整份状态存 ctx.storage，随 IB 备份走 */
@@ -86,12 +240,12 @@ var G={
       if(!_saveErrShown){_saveErrShown=true;toast("⚠️ 存档没写进去，留意一下本机存储空间")}
     }
   },
-  /* 全局生成（动物塑设定 / 放风互动 / 游客见闻）：不指定 cfgId，用当前激活的对话 */
+  /* 生成类任务（动物塑形 / 新物种 / 游客见闻 / 放风互动）：指定那位 TA 的 cfgId，用 TA 自己的 API */
   callGlobal:async function(opt){
-    var txt=await AICall(joinMessages(opt&&opt.messages,true),"");
+    var txt=await AICall(joinMessages(opt&&opt.messages,true),(opt&&opt.cfgId)||"");
     return {content:txt};
   },
-  /* 以某位角色的口吻在相处模式里回话：cfgId 指向 TA 的对话，由 IB 注入人设 */
+  /* 兼容保留：隐藏生成（不再用于相处模式——相处模式已经改成真实对话 ztSay） */
   callChar:async function(opt){
     var txt=await AICall(joinMessages(opt&&opt.messages,false),(opt&&opt.characterId)||"");
     return {content:txt};
@@ -99,7 +253,7 @@ var G={
 };
 
 /* ============ 样式（唯一 id 的 <style>，全部选择器限定在 #cz-root 内） ============ */
-var CSS_TEXT="#cz-root,#cz-root *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}\n#cz-root{\n  --green:#5a8f5a;--green-d:#446f47;--green-l:#eef3e3;\n  --ink:var(--o2tx,#6d5944);--muted:var(--o2tx2,#7d6a54);\n  --gold:#b3822e;--pink:#bd8585;--blue:#7fa896;\n  --card:var(--o2card,#fdfbf7);--line:var(--o2line,#e3d3c0);\n  --cz-in:var(--o2in,#ffffff);\n  --cz-paper:#faf6f0;--cz-bar:#fdfbf7;--cz-soft:#f4ecdf;--cz-on:#fff;\n  --cz-card84:rgba(253,251,247,.82);--cz-card93:rgba(250,246,240,.93);\n  --cz-cloud:#ffffff;--cz-track:#efe6d3;\n  --cz-goldbg:#fdf3e0;--cz-goldbd:#d4a03a;--cz-goldtx:#8a6a2f;--cz-goldtx2:#a06a10;--cz-goldline:#c9a86a;\n  --cz-green88:rgba(238,243,227,.88);--cz-biz88:rgba(247,236,212,.88);\n  --cz-guestbd:#e3c4b4;--cz-guestbg:#faf0e8;--cz-chipbd:rgba(189,133,133,.4);\n  --cz-plaid1:rgba(90,143,90,.055);--cz-plaid2:rgba(212,160,160,.05);\n  --cz-shadow:rgba(139,115,85,.08);--cz-btn-on:#ffffff;\n  --zz-grass:linear-gradient(180deg,#f4f8dd,#e4eecd);\n  --zz-forest:linear-gradient(180deg,#eaf4e0,#d6e8c8);\n  --zz-water:linear-gradient(180deg,#e0f1f9,#c9e5f3);\n  --zz-bird:linear-gradient(180deg,#f4eef9,#e8def5);\n  --zz-mystic:linear-gradient(180deg,#faeaf3,#f1ddf0);\n  position:absolute;inset:0;overflow:hidden;\n  font-family:Georgia,\"Times New Roman\",\"Songti SC\",\"STSong\",\"SimSun\",serif;color:var(--ink);\n  background-color:var(--cz-paper);\n  background-image:linear-gradient(var(--cz-plaid1) 1px,transparent 1px),linear-gradient(90deg,var(--cz-plaid1) 1px,transparent 1px),linear-gradient(var(--cz-plaid2) 1px,transparent 1px),linear-gradient(90deg,var(--cz-plaid2) 1px,transparent 1px);\n  background-size:18px 18px,18px 18px,18px 18px,18px 18px;background-position:0 0,0 0,9px 9px,9px 9px;\n}\nbody.theme-infernal #cz-root{\n  --green:#7fb37f;--green-d:#b4d9ae;--green-l:rgba(127,179,127,.18);\n  --gold:#e0b56a;--pink:#d99a9a;--blue:#8fc2b0;\n  --cz-in:#211e19;--cz-paper:#1a1815;--cz-bar:#201d18;--cz-soft:#2a251f;\n  --cz-card84:rgba(38,34,28,.86);--cz-card93:rgba(30,27,23,.94);\n  --cz-cloud:#26221c;--cz-track:#332d25;\n  --cz-goldbg:#33291a;--cz-goldbd:#a9854a;--cz-goldtx:#e6c17c;--cz-goldtx2:#eccb8a;--cz-goldline:#8f7340;\n  --cz-green88:rgba(46,66,46,.6);--cz-biz88:rgba(70,58,36,.65);\n  --cz-guestbd:#6b4f42;--cz-guestbg:#2b211b;--cz-chipbd:rgba(217,154,154,.32);\n  --cz-plaid1:rgba(160,200,150,.045);--cz-plaid2:rgba(220,170,170,.035);\n  --cz-shadow:rgba(0,0,0,.3);\n  --zz-grass:linear-gradient(180deg,#242a1a,#1e2416);\n  --zz-forest:linear-gradient(180deg,#1f2819,#182114);\n  --zz-water:linear-gradient(180deg,#15242d,#101c24);\n  --zz-bird:linear-gradient(180deg,#221a2a,#1a1420);\n  --zz-mystic:linear-gradient(180deg,#281a27,#1f1420);\n}\n#cz-root #cz-app{position:absolute;inset:0;display:flex;flex-direction:column}\n#cz-root #hud{flex:0 0 auto;display:flex;gap:6px;align-items:center;padding:10px 14px 4px;flex-wrap:wrap}\n#cz-root #hud.hide{display:none}\n#cz-root .pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 9px;font-size:11px;font-weight:700;display:flex;gap:3px;align-items:center;box-shadow:0 2px 5px var(--cz-shadow)}\n#cz-root #screen{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:8px 14px 96px;-webkit-overflow-scrolling:touch}\n#cz-root #tabs{position:absolute;left:0;right:0;bottom:0;display:flex;background:var(--cz-bar);border-top:1px solid var(--line);padding:8px 10px;z-index:30}\n#cz-root #tabs.hide{display:none}\n#cz-root #tabs button{flex:1;border:0;background:none;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px;align-items:center;padding:6px 0;border-radius:12px;font-family:inherit;cursor:pointer}\n#cz-root #tabs button .ico{font-size:22px;line-height:1}\n#cz-root #tabs button.on{color:var(--green-d);background:var(--green-l);font-weight:700}\n#cz-root .title{font-size:24px;font-weight:800;color:var(--green-d);margin:14px 0 6px}\n#cz-root .title.bigtitle{font-size:34px;letter-spacing:3px;margin:6px 0 0}\n#cz-root .ent{font-size:10px;font-style:italic;letter-spacing:2.5px;color:var(--muted);margin:3px 0 2px}\n#cz-root .vine{display:block;width:215px;height:18px;margin:8px auto 2px;background:url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 210 18'><path d='M3 9 C 40 2 75 15 105 9 C 135 3 170 15 207 9' fill='none' stroke='%235a8f5a' stroke-width='1.2' stroke-linecap='round' opacity='.65'/><ellipse cx='35' cy='6' rx='4' ry='1.8' fill='%235a8f5a' transform='rotate(-25 35 6)' opacity='.75'/><ellipse cx='70' cy='12' rx='4' ry='1.8' fill='%235a8f5a' transform='rotate(25 70 12)' opacity='.75'/><ellipse cx='140' cy='6' rx='4' ry='1.8' fill='%235a8f5a' transform='rotate(-25 140 6)' opacity='.75'/><ellipse cx='175' cy='12' rx='4' ry='1.8' fill='%235a8f5a' transform='rotate(25 175 12)' opacity='.75'/><circle cx='105' cy='9' r='2.2' fill='%23d4a0a0'/><circle cx='102.6' cy='6.4' r='1.3' fill='%23d4a0a0'/><circle cx='107.4' cy='6.4' r='1.3' fill='%23d4a0a0'/><circle cx='102.6' cy='11.6' r='1.3' fill='%23d4a0a0'/><circle cx='107.4' cy='11.6' r='1.3' fill='%23d4a0a0'/></svg>\") center/contain no-repeat}\n#cz-root .sub{color:var(--muted);font-size:13px;line-height:1.7;margin-bottom:14px}\n#cz-root .btn{display:block;width:-moz-fit-content;width:-webkit-fit-content;width:fit-content;border:0;border-radius:999px;background:var(--green);color:var(--cz-btn-on);font-size:14px;font-weight:700;padding:10px 28px;margin:10px auto;font-family:inherit;box-shadow:0 4px 14px rgba(90,143,90,.3);cursor:pointer}\n#cz-root .btn:active{transform:scale(.97)}\n#cz-root .btn.ghost{background:var(--card);color:var(--green-d);border:1.5px solid var(--green);box-shadow:0 2px 8px var(--cz-shadow)}\n#cz-root .btn:disabled{opacity:.45}\n#cz-root .btn.small{width:auto;display:inline-block;padding:7px 14px;font-size:13px;margin:0}\n#cz-root .card{position:relative;background:var(--cz-card84);border:0;border-radius:20px;padding:12px;margin-bottom:10px}\n#cz-root .card::before{content:\"\";position:absolute;inset:-7px;background:linear-gradient(135deg,rgba(90,143,90,.15),rgba(212,160,160,.14) 45%,rgba(245,215,95,.14));filter:blur(9px);border-radius:26px;z-index:-1}\n#cz-root .acard{display:flex;gap:12px;align-items:center;cursor:pointer}\n#cz-root .acard:active{background:var(--cz-soft)}\n#cz-root .avt{flex:0 0 auto;width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:34px;overflow:hidden}\n#cz-root .avt.big{width:100px;height:100px;font-size:56px;margin:0 auto}\n#cz-root .avt img{width:100%;height:100%;object-fit:cover}\n#cz-root .acard .info{flex:1;min-width:0}\n#cz-root .aname{font-weight:800;font-size:16px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}\n#cz-root .atag{font-size:11px;background:var(--green-l);color:var(--green-d);border-radius:999px;padding:2px 8px;font-weight:600}\n#cz-root .stats{margin-top:7px;display:flex;flex-direction:column;gap:5px}\n#cz-root .stline{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}\n#cz-root .stline .lb{width:44px;flex:0 0 auto;white-space:nowrap}\n#cz-root .stline b{width:30px;text-align:right;font-size:11px;color:var(--ink)}\n#cz-root .bar{flex:1;height:8px;background:var(--cz-track);border-radius:99px;overflow:hidden}\n#cz-root .bar i{display:block;height:100%;border-radius:99px;transition:width .3s}\n#cz-root .b-love i{background:#d46a6a}\n#cz-root .b-mood i{background:#bd9ec9}\n#cz-root .b-clean i{background:var(--blue)}\n#cz-root .b-full i{background:#d9a441}\n#cz-root .mood{font-size:12px;margin-top:6px;color:var(--muted)}\n#cz-root .sel-card{display:flex;gap:10px;align-items:center;cursor:pointer;border:2px solid var(--line)}\n#cz-root .sel-card.picked{border-color:var(--green);background:var(--green-l)}\n#cz-root .sel-card .avt{width:48px;height:48px;font-size:26px}\n#cz-root .sel-card img{width:48px;height:48px;border-radius:50%;object-fit:cover}\n#cz-root .mark{margin-left:auto;font-size:20px;width:28px;height:28px;border-radius:50%;background:var(--cz-track);display:flex;align-items:center;justify-content:center;flex:0 0 auto}\n#cz-root .sel-card.picked .mark{background:var(--green);color:#fff}\n#cz-root .sec{font-weight:800;font-size:15px;margin:16px 0 8px;display:flex;align-items:center;gap:6px}\n#cz-root .chips{display:flex;gap:8px;flex-wrap:wrap}\n#cz-root .chip{border:1.5px solid var(--cz-chipbd);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 12px;font-size:13px;font-weight:600;display:flex;gap:5px;align-items:center;font-family:inherit;cursor:pointer}\n#cz-root .chip:disabled{opacity:.4}\n#cz-root .chip:active{background:var(--green-l)}\n#cz-root .chip.lockchip{opacity:.55}\n#cz-root .row{display:flex;align-items:center;gap:10px}\n#cz-root .row .ico{font-size:30px;width:44px;text-align:center;flex:0 0 auto}\n#cz-root .row .mid{flex:1;min-width:0}\n#cz-root .nm{font-weight:700;font-size:14px}\n#cz-root .ds{font-size:11px;color:var(--muted);line-height:1.5}\n#cz-root .own{font-size:11px;color:var(--green-d)}\n#cz-root .stars{color:var(--gold);font-size:13px;letter-spacing:2px}\n#cz-root .log-item{border:1px solid var(--cz-chipbd);padding:8px 12px;margin-bottom:8px;background:var(--card);border-radius:14px}\n#cz-root .log-item .t{font-size:12px;font-weight:700}\n#cz-root .log-item .d{font-size:12px;color:var(--muted);line-height:1.6}\n#cz-root .guest{background:var(--cz-cloud);border:1px solid transparent;border-radius:12px;padding:9px 11px;margin-bottom:8px;font-size:13px;line-height:1.6}\n#cz-root .guest .who{font-weight:700;color:var(--green-d)}\n#cz-root .guest.bad{border-color:var(--cz-guestbd);background:var(--cz-guestbg)}\n#cz-root .zonecard{position:relative;display:flex;gap:12px;align-items:center;background:var(--cz-card84);border:0;border-radius:20px;padding:14px;margin-bottom:10px;cursor:pointer}\n#cz-root .zonecard::before{content:\"\";position:absolute;inset:-7px;background:linear-gradient(135deg,rgba(212,160,160,.16),rgba(245,215,95,.13) 55%,rgba(90,143,90,.13));filter:blur(9px);border-radius:26px;z-index:-1}\n#cz-root .zonecard:active{background:var(--cz-soft)}\n#cz-root .zonecard .zemoji{font-size:38px;width:56px;height:56px;border-radius:18px;border:1px solid var(--cz-chipbd);display:flex;align-items:center;justify-content:center;flex:0 0 auto}\n#cz-root .zres{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}\n#cz-root .zres span{font-size:11px;background:var(--green-l);color:var(--green-d);border-radius:8px;padding:2px 8px}\n#cz-root .qitem{display:flex;gap:8px;background:var(--cz-cloud);border-radius:10px;padding:9px 11px;margin-bottom:8px;font-size:12px;line-height:1.6}\n#cz-root .qitem.done{opacity:.55}\n#cz-root #modalWrap{position:absolute;inset:0;background:rgba(20,16,10,.55);display:none;align-items:center;justify-content:center;z-index:80;padding:20px}\n#cz-root #modalWrap.show{display:flex}\n#cz-root #modalBox{position:relative;background:var(--cz-card93);color:var(--ink);border:0;border-radius:22px;max-height:86%;width:100%;max-width:400px;overflow-y:auto;padding:16px 18px 18px}\n#cz-root #modalBox::after{content:\"\";position:absolute;inset:-7px;background:linear-gradient(135deg,rgba(90,143,90,.14),rgba(212,160,160,.15) 50%,rgba(245,215,95,.13));filter:blur(10px);border-radius:28px;z-index:-1}\n#cz-root .vn{position:absolute;inset:0;background:linear-gradient(180deg,#33452f 0%,#243422 55%,#1a2718 100%);z-index:70;display:none;flex-direction:column;padding:10px 14px 12px;color:#fff}\n#cz-root .vn.show{display:flex}\n#cz-root .vnhead{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:8px 12px;color:#fff}\n#cz-root .vnhead .vavt{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;overflow:hidden;flex:0 0 auto}\n#cz-root .vnhead .vavt img{width:100%;height:100%;object-fit:cover}\n#cz-root .vnhead .nm{font-weight:800;font-size:15px}\n#cz-root .vnhead .st{font-size:11px;opacity:.85;margin-top:2px}\n#cz-root .vnback{margin-left:auto;background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:10px;padding:6px 12px;font-family:inherit;font-size:12px;cursor:pointer}\n#cz-root .vnscene{flex:1;overflow-y:auto;display:flex;flex-direction:column;justify-content:flex-end;padding:14px 2px;-webkit-overflow-scrolling:touch}\n#cz-root .actline{text-align:center;color:#e8e2cf;font-size:13px;font-style:italic;line-height:1.8;margin:9px 4px;text-shadow:0 1px 2px rgba(0,0,0,.45)}\n#cz-root .vnbub{max-width:82%;padding:9px 13px;border-radius:15px;font-size:14px;line-height:1.7;margin-bottom:10px;background:rgba(255,255,255,.95);color:#4d4030;box-shadow:0 2px 8px rgba(0,0,0,.25);white-space:pre-wrap;word-break:break-word}\n#cz-root .vnbub .who{font-size:10px;color:#8a7a66;margin-bottom:2px}\n#cz-root .vnbub.me{margin-left:auto;background:#5a8f5a;color:#fff}\n#cz-root .vnfoot{flex:0 0 auto}\n#cz-root .vnacts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}\n#cz-root .vnacts button{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;border-radius:12px;padding:9px 12px;font-size:13px;font-family:inherit;cursor:pointer}\n#cz-root .vnacts button:active{background:rgba(255,255,255,.28)}\n#cz-root .vnrow{display:flex;gap:8px}\n#cz-root .vnrow input{flex:1;min-width:0;border-radius:12px;border:0;padding:11px 13px;font-size:14px;font-family:inherit;background:#fff;color:#4d4030}\n#cz-root #toast{position:absolute;left:50%;transform:translateX(-50%);bottom:104px;background:rgba(60,48,36,.94);color:#fff;font-size:13px;padding:9px 16px;border-radius:99px;z-index:99;opacity:0;transition:opacity .25s;pointer-events:none;max-width:86%;text-align:center;line-height:1.5}\n#cz-root #toast.show{opacity:1}\n#cz-root #loading{position:absolute;inset:0;background:var(--cz-card93);z-index:90;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center;color:var(--ink)}\n#cz-root #loading.show{display:flex}\n#cz-root #loading .lemo{font-size:54px;animation:czbob 1.2s ease-in-out infinite}\n#cz-root #loading .ltxt{font-size:14px;color:var(--muted);line-height:1.7;max-width:280px}\n@keyframes czbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}\n#cz-root .empty{text-align:center;color:var(--muted);padding:40px 10px;font-size:14px;line-height:1.8}\n#cz-root .note{font-size:11px;color:var(--muted);line-height:1.6;margin-top:6px}\n#cz-root .zdeco{display:block;width:86%;height:26px;margin:10px auto 14px;background:center/contain no-repeat}\n#cz-root .zd-grass{background-image:url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 210 22'><g fill='none' stroke='%235a8f5a' stroke-width='1.3' stroke-linecap='round' opacity='.65'><path d='M22 20 C24 12 23 8 21 4'/><path d='M24 20 C29 14 34 11 40 9'/><path d='M22 20 C17 15 12 13 6 12'/><path d='M92 20 C94 13 93 9 91 5'/><path d='M94 20 C99 15 104 12 110 10'/><path d='M92 20 C87 15 82 13 76 12'/><path d='M162 20 C164 13 163 9 161 5'/><path d='M164 20 C169 15 174 12 180 10'/><path d='M162 20 C157 15 152 13 146 12'/></g><circle cx='60' cy='13.5' r='2.4' fill='%23d4a0a0'/><circle cx='57.6' cy='11' r='1.4' fill='%23d4a0a0'/><circle cx='62.4' cy='11' r='1.4' fill='%23d4a0a0'/><circle cx='57.6' cy='16' r='1.4' fill='%23d4a0a0'/><circle cx='62.4' cy='16' r='1.4' fill='%23d4a0a0'/><circle cx='128' cy='13' r='2.1' fill='%23f5d75f'/><circle cx='125.8' cy='10.7' r='1.25' fill='%23f5d75f'/><circle cx='130.2' cy='10.7' r='1.25' fill='%23f5d75f'/><circle cx='125.8' cy='15.3' r='1.25' fill='%23f5d75f'/><circle cx='130.2' cy='15.3' r='1.25' fill='%23f5d75f'/></svg>\")}\n#cz-root .zd-forest{background-image:url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 210 22'><path d='M26 20 L35 4 L44 20 Z' fill='%237ea77e' opacity='.5'/><path d='M29.5 20 L35 9.5 L40.5 20 Z' fill='%235a8f5a' opacity='.45'/><path d='M168 20 L176 6 L184 20 Z' fill='%237ea77e' opacity='.45'/><path d='M170.5 20 L176 10.5 L181.5 20 Z' fill='%235a8f5a' opacity='.4'/><path d='M118 19 a6.5 6.5 0 0 1 13 0 Z' fill='%23bd8585' opacity='.7'/><rect x='122.5' y='19' width='4' height='3' rx='1.5' fill='%23ede0cf'/><circle cx='121' cy='15.5' r='.9' fill='%23faf6f0'/><circle cx='125' cy='14.5' r='.9' fill='%23faf6f0'/><circle cx='128' cy='16.5' r='.9' fill='%23faf6f0'/><g fill='none' stroke='%235a8f5a' stroke-width='1.1' stroke-linecap='round' opacity='.5'><path d='M62 20 C66 14 72 12 78 11'/><path d='M62 20 C67 16 73 15 78 15'/><path d='M96 20 C100 15 105 13 110 12'/></g></svg>\")}\n#cz-root .zd-water{background-image:url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 210 22'><path d='M6 12 q7 -6 14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0' fill='none' stroke='%237fa896' stroke-width='1.3' stroke-linecap='round' opacity='.6'/><path d='M26 18 q7 -5 14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0' fill='none' stroke='%237fa896' stroke-width='1.1' stroke-linecap='round' opacity='.35'/><circle cx='46' cy='6' r='2' fill='none' stroke='%237fa896' stroke-width='1' opacity='.55'/><circle cx='106' cy='4.5' r='2.6' fill='none' stroke='%237fa896' stroke-width='1' opacity='.45'/><circle cx='166' cy='7' r='1.7' fill='none' stroke='%237fa896' stroke-width='1' opacity='.55'/></svg>\")}\n#cz-root .zd-bird{background-image:url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 210 22'><g fill='none' stroke='%238b7355' stroke-linecap='round'><path d='M28 11 q6 -7 12 0 q6 -7 12 0' stroke-width='1.3' opacity='.65'/><path d='M96 7 q5 -6 10 0 q5 -6 10 0' stroke-width='1.1' opacity='.5'/><path d='M152 12 q5 -6 10 0 q5 -6 10 0' stroke-width='1.2' opacity='.55'/><path d='M62 19 q7 4 14 0 q7 -4 14 0' stroke-width='1' opacity='.28'/></g><ellipse cx='182' cy='5.5' rx='4.5' ry='2' fill='%23d4a0a0' opacity='.5' transform='rotate(-28 182 5.5)'/><path d='M182 4.5 L182 8.5' stroke='%23faf6f0' stroke-width='.7' opacity='.8'/></svg>\")}\n#cz-root .zd-mystic{background-image:url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 210 22'><path d='M62 2 A9.5 9.5 0 1 0 71.5 14.5 A7.6 7.6 0 1 1 62 2 Z' fill='%23bd9ec9' opacity='.5'/><path d='M104 4 L105.7 8.3 L110 10 L105.7 11.7 L104 16 L102.3 11.7 L98 10 L102.3 8.3 Z' fill='%23b3822e' opacity='.6'/><path d='M140 6.5 L141 8.5 L143 9.5 L141 10.5 L140 12.5 L139 10.5 L137 9.5 L139 8.5 Z' fill='%235a8f5a' opacity='.6'/><path d='M168 11 L168.8 12.8 L170.6 13.6 L168.8 14.4 L168 16.2 L167.2 14.4 L165.4 13.6 L167.2 12.8 Z' fill='%23bd8585' opacity='.6'/><circle cx='90' cy='16' r='1' fill='%23b3822e' opacity='.5'/><circle cx='130' cy='5' r='.9' fill='%235a8f5a' opacity='.5'/><circle cx='158' cy='17' r='.9' fill='%23bd9ec9' opacity='.5'/></svg>\")}\n#cz-root .kao{font-size:13px;color:var(--muted);letter-spacing:2px;margin-top:2px}\n#cz-root .vmtop{position:relative;background:var(--cz-green88);border:0;border-radius:20px;padding:12px 12px 10px;color:var(--green-d);text-align:center;margin-bottom:8px}\n#cz-root .vmtop::before{content:\"\";position:absolute;inset:-7px;background:linear-gradient(135deg,rgba(90,143,90,.2),rgba(212,160,160,.12));filter:blur(9px);border-radius:26px;z-index:-1}\n#cz-root .vwrap{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}\n#cz-root .slot{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:10px 4px;text-align:center;position:relative;cursor:pointer;font-family:inherit;color:var(--ink)}\n#cz-root .slot:active{transform:scale(.96)}\n#cz-root .slot.selq{border-color:var(--green);background:var(--green-l)}\n#cz-root .slot.off{opacity:.4;pointer-events:none}\n#cz-root .slot .se{font-size:28px}\n#cz-root .slot .sn{font-size:12px;font-weight:700;margin-top:4px}\n#cz-root .slot .sp{font-size:11px;color:var(--gold);font-weight:800;margin-top:2px}\n#cz-root .slot .sk{font-size:10px;color:var(--muted);margin-top:1px;line-height:1.4}\n#cz-root .cartn{position:absolute;top:-7px;right:-7px;background:var(--pink);color:#fff;border-radius:99px;min-width:20px;height:20px;font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,.2)}\n#cz-root #cartbar{position:absolute;left:12px;right:12px;bottom:78px;background:#446f47;color:#fff;border-radius:16px;padding:9px 12px;display:flex;align-items:center;gap:8px;z-index:40;box-shadow:0 8px 20px rgba(31,87,48,.4);font-size:14px;font-weight:700}\n#cz-root .welwrap{position:relative;text-align:center;padding-top:16px}\n#cz-root .welf{position:absolute;font-size:24px;opacity:.5;animation:czfl 3.6s ease-in-out infinite}\n@keyframes czfl{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}\n#cz-root .sechd{display:flex;align-items:center;gap:8px;width:100%;background:var(--cz-cloud);border:1.5px solid var(--line);border-radius:14px;padding:13px 14px;font-family:inherit;font-size:15px;font-weight:800;color:var(--ink);margin:12px 0 0;cursor:pointer;text-align:left}\n#cz-root .sechd .hint{font-size:11px;color:var(--muted);font-weight:400;margin-left:auto}\n#cz-root .sechd .arw{transition:transform .2s;font-size:12px;color:var(--muted)}\n#cz-root .sechd.opensec{border-color:var(--green);background:var(--green-l)}\n#cz-root .sechd.opensec .arw{transform:rotate(180deg)}\n#cz-root .secbody{display:none;margin:8px 0 0}\n#cz-root .secbody.opensec{display:block}\n#cz-root .cartdec{position:absolute;top:-7px;left:-7px;background:var(--cz-cloud);color:var(--pink);border:2px solid var(--pink);border-radius:99px;width:22px;height:22px;font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center;font-weight:800;font-family:inherit;padding:0;cursor:pointer}\n#cz-root .biztop{position:relative;background:var(--cz-biz88);border:0;border-radius:20px;padding:12px 12px 10px;color:var(--cz-goldtx);text-align:center;margin-bottom:8px}\n#cz-root .biztop::before{content:\"\";position:absolute;inset:-7px;background:linear-gradient(135deg,rgba(245,215,95,.22),rgba(212,160,160,.14));filter:blur(9px);border-radius:26px;z-index:-1}\n#cz-root .tkcard{flex:1;border:2px solid var(--line);border-radius:14px;padding:10px 4px;text-align:center;background:var(--cz-cloud);cursor:pointer;font-family:inherit;color:var(--ink)}\n#cz-root input[type=range]{-webkit-appearance:none;appearance:none;height:26px;background:transparent;margin:6px 0}\n#cz-root input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--green-l),var(--cz-goldbg));border:1px solid var(--cz-chipbd)}\n#cz-root input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--green);border:2px solid var(--cz-paper);box-shadow:0 2px 6px rgba(90,143,90,.4);margin-top:-7px}\n#cz-root input[type=range]::-moz-range-track{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--green-l),var(--cz-goldbg));border:1px solid var(--cz-chipbd)}\n#cz-root input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--green);border:2px solid var(--cz-paper);box-shadow:0 2px 6px rgba(90,143,90,.4)}\n#cz-root .halfstar{font-style:normal;background:linear-gradient(90deg,var(--gold) 50%,var(--cz-track) 50%);-webkit-background-clip:text;background-clip:text;color:transparent}\n#cz-root .tkcard.on{border-color:var(--gold);background:var(--cz-goldbg);box-shadow:0 4px 10px rgba(232,161,58,.25)}\n#cz-root .rptop{position:relative;background:var(--cz-green88);border:0;border-radius:20px;padding:14px 14px 12px;color:var(--green-d);text-align:center;margin-bottom:8px}\n#cz-root .rptop::before{content:\"\";position:absolute;inset:-7px;background:linear-gradient(135deg,rgba(90,143,90,.2),rgba(245,215,95,.14));filter:blur(9px);border-radius:26px;z-index:-1}\n#cz-root .rpnum{font-size:26px;font-weight:800;margin-top:2px}\n#cz-root .rpline{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);padding:7px 2px;border-bottom:1px dashed var(--line)}\n#cz-root .rpline:last-child{border-bottom:0}\n#cz-root .vnart{flex:0 0 auto;text-align:center;padding:8px 0 0}\n#cz-root .vnart img{max-height:32vh;max-width:84%;filter:drop-shadow(0 10px 24px rgba(0,0,0,.5));border-radius:12px}\n#cz-root .ckc{border:1.5px solid var(--cz-chipbd);border-radius:14px;padding:8px 2px;text-align:center;background:var(--card);font-size:11px;color:var(--ink)}\n#cz-root .ckc .ce{font-size:22px}\n#cz-root .ckc.done{opacity:.5}\n#cz-root .ckc.today{border-color:var(--gold);background:var(--cz-goldbg);box-shadow:0 4px 12px rgba(232,161,58,.3);animation:czckp 1.6s ease-in-out infinite}\n@keyframes czckp{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}\n#cz-root .ckgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}\n#cz-root .orbbar{display:flex;justify-content:space-around;margin:14px 0 2px}\n#cz-root .orb{display:flex;flex-direction:column;align-items:center;gap:4px;font-family:inherit;border:0;background:none;padding:0;cursor:pointer}\n#cz-root .orb .ob{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;border:2px solid var(--cz-chipbd);background:var(--card);box-shadow:0 3px 10px var(--cz-shadow)}\n#cz-root .orb:active .ob{transform:scale(.94)}\n#cz-root .orb.on .ob{border-color:var(--green);background:var(--green-l)}\n#cz-root .orb .ot{font-size:11px;font-weight:700;color:var(--muted)}\n#cz-root .orb.on .ot{color:var(--green-d)}\n#cz-root .orbbody{display:none;margin:10px 0 0}\n#cz-root .orbbody.open{display:block}\n#cz-root .vnthink{display:flex;align-items:center;gap:7px;color:#ffd98a;font-size:12px;padding:2px 2px 8px}\n#cz-root .vnthink i{width:10px;height:10px;border:2px solid rgba(255,255,255,.35);border-top-color:#ffd98a;border-radius:50%;animation:czspin 1s linear infinite;flex:0 0 auto}\n@keyframes czspin{to{transform:rotate(360deg)}}\n#cz-root .vnacts button:disabled{opacity:.35}\n#cz-root .vnrow input:disabled{opacity:.55}\n#cz-root .vnselbar{display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.14);border:1px dashed rgba(255,217,138,.55);border-radius:12px;padding:6px 10px;margin-bottom:8px;color:#ffd98a;font-size:12px}\n#cz-root .vnselbar .vnmini{border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:8px;padding:5px 9px;font-family:inherit;font-size:11px;margin-left:auto;cursor:pointer}\n#cz-root .vnselbar .vnmini:first-of-type{margin-left:auto}\n#cz-root .vnselbar .vnmini+.vnmini{margin-left:6px}\n#cz-root .vnselrow{display:flex;gap:7px;align-items:flex-start;padding:2px 0;border-radius:10px;cursor:pointer}\n#cz-root .vnselrow .vnseldot{flex:0 0 auto;width:20px;height:20px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(0,0,0,.18);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center;margin-top:6px}\n#cz-root .vnselrow.on .vnseldot{background:#5a8f5a;border-color:#fff}\n#cz-root .vnselrow .actline{flex:1}\n#cz-root .vnselrow .vnbub{max-width:76%}\n#cz-root .cz-in{width:100%;border:1.5px solid var(--line);background:var(--cz-in);color:var(--ink);border-radius:12px;padding:10px 12px;font-family:inherit;font-size:14px;margin:8px 0;outline:none}\n#cz-root .cz-in:focus{border-color:var(--green)}\n#cz-root .cz-tools{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}\n#cz-root .cz-seg{display:block}";
+var CSS_TEXT="#cz-root,#cz-root *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}\n#cz-root{\n  --green:#5a8f5a;--green-d:#446f47;--green-l:#eef3e3;\n  --ink:var(--o2tx,#6d5944);--muted:var(--o2tx2,#7d6a54);\n  --gold:#b3822e;--pink:#bd8585;--blue:#7fa896;\n  --card:var(--o2card,#fdfbf7);--line:var(--o2line,#e3d3c0);\n  --cz-in:var(--o2in,#ffffff);\n  --cz-paper:#faf6f0;--cz-bar:#fdfbf7;--cz-soft:#f4ecdf;--cz-on:#fff;\n  --cz-card84:rgba(253,251,247,.82);--cz-card93:rgba(250,246,240,.93);\n  --cz-cloud:#ffffff;--cz-track:#efe6d3;\n  --cz-goldbg:#fdf3e0;--cz-goldbd:#d4a03a;--cz-goldtx:#8a6a2f;--cz-goldtx2:#a06a10;--cz-goldline:#c9a86a;\n  --cz-green88:rgba(238,243,227,.88);--cz-biz88:rgba(247,236,212,.88);\n  --cz-guestbd:#e3c4b4;--cz-guestbg:#faf0e8;--cz-chipbd:rgba(189,133,133,.4);\n  --cz-plaid1:rgba(90,143,90,.055);--cz-plaid2:rgba(212,160,160,.05);\n  --cz-shadow:rgba(139,115,85,.08);--cz-btn-on:#ffffff;\n  --zz-grass:linear-gradient(180deg,#f4f8dd,#e4eecd);\n  --zz-forest:linear-gradient(180deg,#eaf4e0,#d6e8c8);\n  --zz-water:linear-gradient(180deg,#e0f1f9,#c9e5f3);\n  --zz-bird:linear-gradient(180deg,#f4eef9,#e8def5);\n  --zz-mystic:linear-gradient(180deg,#faeaf3,#f1ddf0);\n  position:absolute;inset:0;overflow:hidden;\n  font-family:Georgia,\"Times New Roman\",\"Songti SC\",\"STSong\",\"SimSun\",serif;color:var(--ink);\n  background-color:var(--cz-paper);\n  background-image:linear-gradient(var(--cz-plaid1) 1px,transparent 1px),linear-gradient(90deg,var(--cz-plaid1) 1px,transparent 1px),linear-gradient(var(--cz-plaid2) 1px,transparent 1px),linear-gradient(90deg,var(--cz-plaid2) 1px,transparent 1px);\n  background-size:18px 18px,18px 18px,18px 18px,18px 18px;background-position:0 0,0 0,9px 9px,9px 9px;\n}\nbody.theme-infernal #cz-root{\n  --green:#7fb37f;--green-d:#b4d9ae;--green-l:rgba(127,179,127,.18);\n  --gold:#e0b56a;--pink:#d99a9a;--blue:#8fc2b0;\n  --cz-in:#211e19;--cz-paper:#1a1815;--cz-bar:#201d18;--cz-soft:#2a251f;\n  --cz-card84:rgba(38,34,28,.86);--cz-card93:rgba(30,27,23,.94);\n  --cz-cloud:#26221c;--cz-track:#332d25;\n  --cz-goldbg:#33291a;--cz-goldbd:#a9854a;--cz-goldtx:#e6c17c;--cz-goldtx2:#eccb8a;--cz-goldline:#8f7340;\n  --cz-green88:rgba(46,66,46,.6);--cz-biz88:rgba(70,58,36,.65);\n  --cz-guestbd:#6b4f42;--cz-guestbg:#2b211b;--cz-chipbd:rgba(217,154,154,.32);\n  --cz-plaid1:rgba(160,200,150,.045);--cz-plaid2:rgba(220,170,170,.035);\n  --cz-shadow:rgba(0,0,0,.3);\n  --zz-grass:linear-gradient(180deg,#242a1a,#1e2416);\n  --zz-forest:linear-gradient(180deg,#1f2819,#182114);\n  --zz-water:linear-gradient(180deg,#15242d,#101c24);\n  --zz-bird:linear-gradient(180deg,#221a2a,#1a1420);\n  --zz-mystic:linear-gradient(180deg,#281a27,#1f1420);\n}\n#cz-root #cz-app{position:absolute;inset:0;display:flex;flex-direction:column}\n#cz-root #hud{flex:0 0 auto;display:flex;gap:6px;align-items:center;padding:10px 14px 4px;flex-wrap:wrap}\n#cz-root #hud.hide{display:none}\n#cz-root .pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 9px;font-size:11px;font-weight:700;display:flex;gap:3px;align-items:center;box-shadow:0 2px 5px var(--cz-shadow)}\n#cz-root #screen{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:8px 14px 96px;-webkit-overflow-scrolling:touch}\n#cz-root #tabs{position:absolute;left:0;right:0;bottom:0;display:flex;background:var(--cz-bar);border-top:1px solid var(--line);padding:8px 10px;z-index:30}\n#cz-root #tabs.hide{display:none}\n#cz-root #tabs button{flex:1;border:0;background:none;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px;align-items:center;padding:6px 0;border-radius:12px;font-family:inherit;cursor:pointer}\n#cz-root #tabs button .ico{font-size:22px;line-height:1}\n#cz-root #tabs button.on{color:var(--green-d);background:var(--green-l);font-weight:700}\n#cz-root .title{font-size:24px;font-weight:800;color:var(--green-d);margin:14px 0 6px}\n#cz-root .title.bigtitle{font-size:34px;letter-spacing:3px;margin:6px 0 0}\n#cz-root .ent{font-size:10px;font-style:italic;letter-spacing:2.5px;color:var(--muted);margin:3px 0 2px}\n#cz-root .vine{display:block;width:215px;height:18px;margin:8px auto 2px;background:url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 210 18'><path d='M3 9 C 40 2 75 15 105 9 C 135 3 170 15 207 9' fill='none' stroke='%235a8f5a' stroke-width='1.2' stroke-linecap='round' opacity='.65'/><ellipse cx='35' cy='6' rx='4' ry='1.8' fill='%235a8f5a' transform='rotate(-25 35 6)' opacity='.75'/><ellipse cx='70' cy='12' rx='4' ry='1.8' fill='%235a8f5a' transform='rotate(25 70 12)' opacity='.75'/><ellipse cx='140' cy='6' rx='4' ry='1.8' fill='%235a8f5a' transform='rotate(-25 140 6)' opacity='.75'/><ellipse cx='175' cy='12' rx='4' ry='1.8' fill='%235a8f5a' transform='rotate(25 175 12)' opacity='.75'/><circle cx='105' cy='9' r='2.2' fill='%23d4a0a0'/><circle cx='102.6' cy='6.4' r='1.3' fill='%23d4a0a0'/><circle cx='107.4' cy='6.4' r='1.3' fill='%23d4a0a0'/><circle cx='102.6' cy='11.6' r='1.3' fill='%23d4a0a0'/><circle cx='107.4' cy='11.6' r='1.3' fill='%23d4a0a0'/></svg>\") center/contain no-repeat}\n#cz-root .sub{color:var(--muted);font-size:13px;line-height:1.7;margin-bottom:14px}\n#cz-root .btn{display:block;width:-moz-fit-content;width:-webkit-fit-content;width:fit-content;border:0;border-radius:999px;background:var(--green);color:var(--cz-btn-on);font-size:14px;font-weight:700;padding:10px 28px;margin:10px auto;font-family:inherit;box-shadow:0 4px 14px rgba(90,143,90,.3);cursor:pointer}\n#cz-root .btn:active{transform:scale(.97)}\n#cz-root .btn.ghost{background:var(--card);color:var(--green-d);border:1.5px solid var(--green);box-shadow:0 2px 8px var(--cz-shadow)}\n#cz-root .btn:disabled{opacity:.45}\n#cz-root .btn.small{width:auto;display:inline-block;padding:7px 14px;font-size:13px;margin:0}\n#cz-root .card{position:relative;background:var(--cz-card84);border:0;border-radius:20px;padding:12px;margin-bottom:10px}\n#cz-root .card::before{content:\"\";position:absolute;inset:-7px;background:linear-gradient(135deg,rgba(90,143,90,.15),rgba(212,160,160,.14) 45%,rgba(245,215,95,.14));filter:blur(9px);border-radius:26px;z-index:-1}\n#cz-root .acard{display:flex;gap:12px;align-items:center;cursor:pointer}\n#cz-root .acard:active{background:var(--cz-soft)}\n#cz-root .avt{flex:0 0 auto;width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:34px;overflow:hidden}\n#cz-root .avt.big{width:100px;height:100px;font-size:56px;margin:0 auto}\n#cz-root .avt img{width:100%;height:100%;object-fit:cover}\n#cz-root .acard .info{flex:1;min-width:0}\n#cz-root .aname{font-weight:800;font-size:16px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}\n#cz-root .atag{font-size:11px;background:var(--green-l);color:var(--green-d);border-radius:999px;padding:2px 8px;font-weight:600}\n#cz-root .stats{margin-top:7px;display:flex;flex-direction:column;gap:5px}\n#cz-root .stline{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}\n#cz-root .stline .lb{width:44px;flex:0 0 auto;white-space:nowrap}\n#cz-root .stline b{width:30px;text-align:right;font-size:11px;color:var(--ink)}\n#cz-root .bar{flex:1;height:8px;background:var(--cz-track);border-radius:99px;overflow:hidden}\n#cz-root .bar i{display:block;height:100%;border-radius:99px;transition:width .3s}\n#cz-root .b-love i{background:#d46a6a}\n#cz-root .b-mood i{background:#bd9ec9}\n#cz-root .b-clean i{background:var(--blue)}\n#cz-root .b-full i{background:#d9a441}\n#cz-root .mood{font-size:12px;margin-top:6px;color:var(--muted)}\n#cz-root .sel-card{display:flex;gap:10px;align-items:center;cursor:pointer;border:2px solid var(--line)}\n#cz-root .sel-card.picked{border-color:var(--green);background:var(--green-l)}\n#cz-root .sel-card .avt{width:48px;height:48px;font-size:26px}\n#cz-root .sel-card img{width:48px;height:48px;border-radius:50%;object-fit:cover}\n#cz-root .mark{margin-left:auto;font-size:20px;width:28px;height:28px;border-radius:50%;background:var(--cz-track);display:flex;align-items:center;justify-content:center;flex:0 0 auto}\n#cz-root .sel-card.picked .mark{background:var(--green);color:#fff}\n#cz-root .sec{font-weight:800;font-size:15px;margin:16px 0 8px;display:flex;align-items:center;gap:6px}\n#cz-root .chips{display:flex;gap:8px;flex-wrap:wrap}\n#cz-root .chip{border:1.5px solid var(--cz-chipbd);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 12px;font-size:13px;font-weight:600;display:flex;gap:5px;align-items:center;font-family:inherit;cursor:pointer}\n#cz-root .chip:disabled{opacity:.4}\n#cz-root .chip:active{background:var(--green-l)}\n#cz-root .chip.lockchip{opacity:.55}\n#cz-root .row{display:flex;align-items:center;gap:10px}\n#cz-root .row .ico{font-size:30px;width:44px;text-align:center;flex:0 0 auto}\n#cz-root .row .mid{flex:1;min-width:0}\n#cz-root .nm{font-weight:700;font-size:14px}\n#cz-root .ds{font-size:11px;color:var(--muted);line-height:1.5}\n#cz-root .own{font-size:11px;color:var(--green-d)}\n#cz-root .stars{color:var(--gold);font-size:13px;letter-spacing:2px}\n#cz-root .log-item{border:1px solid var(--cz-chipbd);padding:8px 12px;margin-bottom:8px;background:var(--card);border-radius:14px}\n#cz-root .log-item .t{font-size:12px;font-weight:700}\n#cz-root .log-item .d{font-size:12px;color:var(--muted);line-height:1.6}\n#cz-root .guest{background:var(--cz-cloud);border:1px solid transparent;border-radius:12px;padding:9px 11px;margin-bottom:8px;font-size:13px;line-height:1.6}\n#cz-root .guest .who{font-weight:700;color:var(--green-d)}\n#cz-root .guest.bad{border-color:var(--cz-guestbd);background:var(--cz-guestbg)}\n#cz-root .zonecard{position:relative;display:flex;gap:12px;align-items:center;background:var(--cz-card84);border:0;border-radius:20px;padding:14px;margin-bottom:10px;cursor:pointer}\n#cz-root .zonecard::before{content:\"\";position:absolute;inset:-7px;background:linear-gradient(135deg,rgba(212,160,160,.16),rgba(245,215,95,.13) 55%,rgba(90,143,90,.13));filter:blur(9px);border-radius:26px;z-index:-1}\n#cz-root .zonecard:active{background:var(--cz-soft)}\n#cz-root .zonecard .zemoji{font-size:38px;width:56px;height:56px;border-radius:18px;border:1px solid var(--cz-chipbd);display:flex;align-items:center;justify-content:center;flex:0 0 auto}\n#cz-root .zres{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}\n#cz-root .zres span{font-size:11px;background:var(--green-l);color:var(--green-d);border-radius:8px;padding:2px 8px}\n#cz-root .qitem{display:flex;gap:8px;background:var(--cz-cloud);border-radius:10px;padding:9px 11px;margin-bottom:8px;font-size:12px;line-height:1.6}\n#cz-root .qitem.done{opacity:.55}\n#cz-root #modalWrap{position:absolute;inset:0;background:rgba(20,16,10,.55);display:none;align-items:center;justify-content:center;z-index:80;padding:20px}\n#cz-root #modalWrap.show{display:flex}\n#cz-root #modalBox{position:relative;background:var(--cz-card93);color:var(--ink);border:0;border-radius:22px;max-height:86%;width:100%;max-width:400px;overflow-y:auto;padding:16px 18px 18px}\n#cz-root #modalBox::after{content:\"\";position:absolute;inset:-7px;background:linear-gradient(135deg,rgba(90,143,90,.14),rgba(212,160,160,.15) 50%,rgba(245,215,95,.13));filter:blur(10px);border-radius:28px;z-index:-1}\n#cz-root .vn{position:absolute;inset:0;background:linear-gradient(180deg,#33452f 0%,#243422 55%,#1a2718 100%);z-index:70;display:none;flex-direction:column;padding:10px 14px 12px;color:#fff}\n#cz-root .vn.show{display:flex}\n#cz-root .vnhead{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:8px 12px;color:#fff}\n#cz-root .vnhead .vavt{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;overflow:hidden;flex:0 0 auto}\n#cz-root .vnhead .vavt img{width:100%;height:100%;object-fit:cover}\n#cz-root .vnhead .nm{font-weight:800;font-size:15px}\n#cz-root .vnhead .st{font-size:11px;opacity:.85;margin-top:2px}\n#cz-root .vnback{margin-left:auto;background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:10px;padding:6px 12px;font-family:inherit;font-size:12px;cursor:pointer}\n#cz-root .vnscene{flex:1;overflow-y:auto;display:flex;flex-direction:column;justify-content:flex-end;padding:14px 2px;-webkit-overflow-scrolling:touch}\n#cz-root .actline{text-align:center;color:#e8e2cf;font-size:13px;font-style:italic;line-height:1.8;margin:9px 4px;text-shadow:0 1px 2px rgba(0,0,0,.45)}\n#cz-root .vnbub{max-width:82%;padding:9px 13px;border-radius:15px;font-size:14px;line-height:1.7;margin-bottom:10px;background:rgba(255,255,255,.95);color:#4d4030;box-shadow:0 2px 8px rgba(0,0,0,.25);white-space:pre-wrap;word-break:break-word}\n#cz-root .vnbub .who{font-size:10px;color:#8a7a66;margin-bottom:2px}\n#cz-root .vnbub.me{margin-left:auto;background:#5a8f5a;color:#fff}\n#cz-root .vnfoot{flex:0 0 auto}\n#cz-root .vnacts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}\n#cz-root .vnacts button{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;border-radius:12px;padding:9px 12px;font-size:13px;font-family:inherit;cursor:pointer}\n#cz-root .vnacts button:active{background:rgba(255,255,255,.28)}\n#cz-root .vnrow{display:flex;gap:8px}\n#cz-root .vnrow input{flex:1;min-width:0;border-radius:12px;border:0;padding:11px 13px;font-size:14px;font-family:inherit;background:#fff;color:#4d4030}\n#cz-root #toast{position:absolute;left:50%;transform:translateX(-50%);bottom:104px;background:rgba(60,48,36,.94);color:#fff;font-size:13px;padding:9px 16px;border-radius:99px;z-index:99;opacity:0;transition:opacity .25s;pointer-events:none;max-width:86%;text-align:center;line-height:1.5}\n#cz-root #toast.show{opacity:1}\n#cz-root #loading{position:absolute;inset:0;background:var(--cz-card93);z-index:90;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center;color:var(--ink)}\n#cz-root #loading.show{display:flex}\n#cz-root #loading .lemo{font-size:54px;animation:czbob 1.2s ease-in-out infinite}\n#cz-root #loading .ltxt{font-size:14px;color:var(--muted);line-height:1.7;max-width:280px}\n@keyframes czbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}\n#cz-root .empty{text-align:center;color:var(--muted);padding:40px 10px;font-size:14px;line-height:1.8}\n#cz-root .note{font-size:11px;color:var(--muted);line-height:1.6;margin-top:6px}\n#cz-root .zdeco{display:block;width:86%;height:26px;margin:10px auto 14px;background:center/contain no-repeat}\n#cz-root .zd-grass{background-image:url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 210 22'><g fill='none' stroke='%235a8f5a' stroke-width='1.3' stroke-linecap='round' opacity='.65'><path d='M22 20 C24 12 23 8 21 4'/><path d='M24 20 C29 14 34 11 40 9'/><path d='M22 20 C17 15 12 13 6 12'/><path d='M92 20 C94 13 93 9 91 5'/><path d='M94 20 C99 15 104 12 110 10'/><path d='M92 20 C87 15 82 13 76 12'/><path d='M162 20 C164 13 163 9 161 5'/><path d='M164 20 C169 15 174 12 180 10'/><path d='M162 20 C157 15 152 13 146 12'/></g><circle cx='60' cy='13.5' r='2.4' fill='%23d4a0a0'/><circle cx='57.6' cy='11' r='1.4' fill='%23d4a0a0'/><circle cx='62.4' cy='11' r='1.4' fill='%23d4a0a0'/><circle cx='57.6' cy='16' r='1.4' fill='%23d4a0a0'/><circle cx='62.4' cy='16' r='1.4' fill='%23d4a0a0'/><circle cx='128' cy='13' r='2.1' fill='%23f5d75f'/><circle cx='125.8' cy='10.7' r='1.25' fill='%23f5d75f'/><circle cx='130.2' cy='10.7' r='1.25' fill='%23f5d75f'/><circle cx='125.8' cy='15.3' r='1.25' fill='%23f5d75f'/><circle cx='130.2' cy='15.3' r='1.25' fill='%23f5d75f'/></svg>\")}\n#cz-root .zd-forest{background-image:url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 210 22'><path d='M26 20 L35 4 L44 20 Z' fill='%237ea77e' opacity='.5'/><path d='M29.5 20 L35 9.5 L40.5 20 Z' fill='%235a8f5a' opacity='.45'/><path d='M168 20 L176 6 L184 20 Z' fill='%237ea77e' opacity='.45'/><path d='M170.5 20 L176 10.5 L181.5 20 Z' fill='%235a8f5a' opacity='.4'/><path d='M118 19 a6.5 6.5 0 0 1 13 0 Z' fill='%23bd8585' opacity='.7'/><rect x='122.5' y='19' width='4' height='3' rx='1.5' fill='%23ede0cf'/><circle cx='121' cy='15.5' r='.9' fill='%23faf6f0'/><circle cx='125' cy='14.5' r='.9' fill='%23faf6f0'/><circle cx='128' cy='16.5' r='.9' fill='%23faf6f0'/><g fill='none' stroke='%235a8f5a' stroke-width='1.1' stroke-linecap='round' opacity='.5'><path d='M62 20 C66 14 72 12 78 11'/><path d='M62 20 C67 16 73 15 78 15'/><path d='M96 20 C100 15 105 13 110 12'/></g></svg>\")}\n#cz-root .zd-water{background-image:url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 210 22'><path d='M6 12 q7 -6 14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0' fill='none' stroke='%237fa896' stroke-width='1.3' stroke-linecap='round' opacity='.6'/><path d='M26 18 q7 -5 14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0' fill='none' stroke='%237fa896' stroke-width='1.1' stroke-linecap='round' opacity='.35'/><circle cx='46' cy='6' r='2' fill='none' stroke='%237fa896' stroke-width='1' opacity='.55'/><circle cx='106' cy='4.5' r='2.6' fill='none' stroke='%237fa896' stroke-width='1' opacity='.45'/><circle cx='166' cy='7' r='1.7' fill='none' stroke='%237fa896' stroke-width='1' opacity='.55'/></svg>\")}\n#cz-root .zd-bird{background-image:url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 210 22'><g fill='none' stroke='%238b7355' stroke-linecap='round'><path d='M28 11 q6 -7 12 0 q6 -7 12 0' stroke-width='1.3' opacity='.65'/><path d='M96 7 q5 -6 10 0 q5 -6 10 0' stroke-width='1.1' opacity='.5'/><path d='M152 12 q5 -6 10 0 q5 -6 10 0' stroke-width='1.2' opacity='.55'/><path d='M62 19 q7 4 14 0 q7 -4 14 0' stroke-width='1' opacity='.28'/></g><ellipse cx='182' cy='5.5' rx='4.5' ry='2' fill='%23d4a0a0' opacity='.5' transform='rotate(-28 182 5.5)'/><path d='M182 4.5 L182 8.5' stroke='%23faf6f0' stroke-width='.7' opacity='.8'/></svg>\")}\n#cz-root .zd-mystic{background-image:url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 210 22'><path d='M62 2 A9.5 9.5 0 1 0 71.5 14.5 A7.6 7.6 0 1 1 62 2 Z' fill='%23bd9ec9' opacity='.5'/><path d='M104 4 L105.7 8.3 L110 10 L105.7 11.7 L104 16 L102.3 11.7 L98 10 L102.3 8.3 Z' fill='%23b3822e' opacity='.6'/><path d='M140 6.5 L141 8.5 L143 9.5 L141 10.5 L140 12.5 L139 10.5 L137 9.5 L139 8.5 Z' fill='%235a8f5a' opacity='.6'/><path d='M168 11 L168.8 12.8 L170.6 13.6 L168.8 14.4 L168 16.2 L167.2 14.4 L165.4 13.6 L167.2 12.8 Z' fill='%23bd8585' opacity='.6'/><circle cx='90' cy='16' r='1' fill='%23b3822e' opacity='.5'/><circle cx='130' cy='5' r='.9' fill='%235a8f5a' opacity='.5'/><circle cx='158' cy='17' r='.9' fill='%23bd9ec9' opacity='.5'/></svg>\")}\n#cz-root .kao{font-size:13px;color:var(--muted);letter-spacing:2px;margin-top:2px}\n#cz-root .vmtop{position:relative;background:var(--cz-green88);border:0;border-radius:20px;padding:12px 12px 10px;color:var(--green-d);text-align:center;margin-bottom:8px}\n#cz-root .vmtop::before{content:\"\";position:absolute;inset:-7px;background:linear-gradient(135deg,rgba(90,143,90,.2),rgba(212,160,160,.12));filter:blur(9px);border-radius:26px;z-index:-1}\n#cz-root .vwrap{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}\n#cz-root .slot{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:10px 4px;text-align:center;position:relative;cursor:pointer;font-family:inherit;color:var(--ink)}\n#cz-root .slot:active{transform:scale(.96)}\n#cz-root .slot.selq{border-color:var(--green);background:var(--green-l)}\n#cz-root .slot.off{opacity:.4;pointer-events:none}\n#cz-root .slot .se{font-size:28px}\n#cz-root .slot .sn{font-size:12px;font-weight:700;margin-top:4px}\n#cz-root .slot .sp{font-size:11px;color:var(--gold);font-weight:800;margin-top:2px}\n#cz-root .slot .sk{font-size:10px;color:var(--muted);margin-top:1px;line-height:1.4}\n#cz-root .cartn{position:absolute;top:-7px;right:-7px;background:var(--pink);color:#fff;border-radius:99px;min-width:20px;height:20px;font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,.2)}\n#cz-root #cartbar{position:absolute;left:12px;right:12px;bottom:78px;background:#446f47;color:#fff;border-radius:16px;padding:9px 12px;display:flex;align-items:center;gap:8px;z-index:40;box-shadow:0 8px 20px rgba(31,87,48,.4);font-size:14px;font-weight:700}\n#cz-root .welwrap{position:relative;text-align:center;padding-top:16px}\n#cz-root .welf{position:absolute;font-size:24px;opacity:.5;animation:czfl 3.6s ease-in-out infinite}\n@keyframes czfl{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}\n#cz-root .sechd{display:flex;align-items:center;gap:8px;width:100%;background:var(--cz-cloud);border:1.5px solid var(--line);border-radius:14px;padding:13px 14px;font-family:inherit;font-size:15px;font-weight:800;color:var(--ink);margin:12px 0 0;cursor:pointer;text-align:left}\n#cz-root .sechd .hint{font-size:11px;color:var(--muted);font-weight:400;margin-left:auto}\n#cz-root .sechd .arw{transition:transform .2s;font-size:12px;color:var(--muted)}\n#cz-root .sechd.opensec{border-color:var(--green);background:var(--green-l)}\n#cz-root .sechd.opensec .arw{transform:rotate(180deg)}\n#cz-root .secbody{display:none;margin:8px 0 0}\n#cz-root .secbody.opensec{display:block}\n#cz-root .cartdec{position:absolute;top:-7px;left:-7px;background:var(--cz-cloud);color:var(--pink);border:2px solid var(--pink);border-radius:99px;width:22px;height:22px;font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center;font-weight:800;font-family:inherit;padding:0;cursor:pointer}\n#cz-root .biztop{position:relative;background:var(--cz-biz88);border:0;border-radius:20px;padding:12px 12px 10px;color:var(--cz-goldtx);text-align:center;margin-bottom:8px}\n#cz-root .biztop::before{content:\"\";position:absolute;inset:-7px;background:linear-gradient(135deg,rgba(245,215,95,.22),rgba(212,160,160,.14));filter:blur(9px);border-radius:26px;z-index:-1}\n#cz-root .tkcard{flex:1;border:2px solid var(--line);border-radius:14px;padding:10px 4px;text-align:center;background:var(--cz-cloud);cursor:pointer;font-family:inherit;color:var(--ink)}\n#cz-root input[type=range]{-webkit-appearance:none;appearance:none;height:26px;background:transparent;margin:6px 0}\n#cz-root input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--green-l),var(--cz-goldbg));border:1px solid var(--cz-chipbd)}\n#cz-root input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--green);border:2px solid var(--cz-paper);box-shadow:0 2px 6px rgba(90,143,90,.4);margin-top:-7px}\n#cz-root input[type=range]::-moz-range-track{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--green-l),var(--cz-goldbg));border:1px solid var(--cz-chipbd)}\n#cz-root input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--green);border:2px solid var(--cz-paper);box-shadow:0 2px 6px rgba(90,143,90,.4)}\n#cz-root .halfstar{font-style:normal;background:linear-gradient(90deg,var(--gold) 50%,var(--cz-track) 50%);-webkit-background-clip:text;background-clip:text;color:transparent}\n#cz-root .tkcard.on{border-color:var(--gold);background:var(--cz-goldbg);box-shadow:0 4px 10px rgba(232,161,58,.25)}\n#cz-root .rptop{position:relative;background:var(--cz-green88);border:0;border-radius:20px;padding:14px 14px 12px;color:var(--green-d);text-align:center;margin-bottom:8px}\n#cz-root .rptop::before{content:\"\";position:absolute;inset:-7px;background:linear-gradient(135deg,rgba(90,143,90,.2),rgba(245,215,95,.14));filter:blur(9px);border-radius:26px;z-index:-1}\n#cz-root .rpnum{font-size:26px;font-weight:800;margin-top:2px}\n#cz-root .rpline{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);padding:7px 2px;border-bottom:1px dashed var(--line)}\n#cz-root .rpline:last-child{border-bottom:0}\n#cz-root .vnart{flex:0 0 auto;text-align:center;padding:8px 0 0}\n#cz-root .vnart img{max-height:32vh;max-width:84%;filter:drop-shadow(0 10px 24px rgba(0,0,0,.5));border-radius:12px}\n#cz-root .ckc{border:1.5px solid var(--cz-chipbd);border-radius:14px;padding:8px 2px;text-align:center;background:var(--card);font-size:11px;color:var(--ink)}\n#cz-root .ckc .ce{font-size:22px}\n#cz-root .ckc.done{opacity:.5}\n#cz-root .ckc.today{border-color:var(--gold);background:var(--cz-goldbg);box-shadow:0 4px 12px rgba(232,161,58,.3);animation:czckp 1.6s ease-in-out infinite}\n@keyframes czckp{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}\n#cz-root .ckgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}\n#cz-root .orbbar{display:flex;justify-content:space-around;margin:14px 0 2px}\n#cz-root .orb{display:flex;flex-direction:column;align-items:center;gap:4px;font-family:inherit;border:0;background:none;padding:0;cursor:pointer}\n#cz-root .orb .ob{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;border:2px solid var(--cz-chipbd);background:var(--card);box-shadow:0 3px 10px var(--cz-shadow)}\n#cz-root .orb:active .ob{transform:scale(.94)}\n#cz-root .orb.on .ob{border-color:var(--green);background:var(--green-l)}\n#cz-root .orb .ot{font-size:11px;font-weight:700;color:var(--muted)}\n#cz-root .orb.on .ot{color:var(--green-d)}\n#cz-root .orbbody{display:none;margin:10px 0 0}\n#cz-root .orbbody.open{display:block}\n#cz-root .vnthink{display:flex;align-items:center;gap:7px;color:#ffd98a;font-size:12px;padding:2px 2px 8px}\n#cz-root .vnthink i{width:10px;height:10px;border:2px solid rgba(255,255,255,.35);border-top-color:#ffd98a;border-radius:50%;animation:czspin 1s linear infinite;flex:0 0 auto}\n@keyframes czspin{to{transform:rotate(360deg)}}\n#cz-root .vnacts button:disabled{opacity:.35}\n#cz-root .vnrow input:disabled{opacity:.55}\n#cz-root .vnselbar{display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.14);border:1px dashed rgba(255,217,138,.55);border-radius:12px;padding:6px 10px;margin-bottom:8px;color:#ffd98a;font-size:12px}\n#cz-root .vnselbar .vnmini{border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:8px;padding:5px 9px;font-family:inherit;font-size:11px;margin-left:auto;cursor:pointer}\n#cz-root .vnselbar .vnmini:first-of-type{margin-left:auto}\n#cz-root .vnselbar .vnmini+.vnmini{margin-left:6px}\n#cz-root .vnselrow{display:flex;gap:7px;align-items:flex-start;padding:2px 0;border-radius:10px;cursor:pointer}\n#cz-root .vnselrow .vnseldot{flex:0 0 auto;width:20px;height:20px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(0,0,0,.18);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center;margin-top:6px}\n#cz-root .vnselrow.on .vnseldot{background:#5a8f5a;border-color:#fff}\n#cz-root .vnselrow .actline{flex:1}\n#cz-root .vnselrow .vnbub{max-width:76%}\n#cz-root .cz-in{width:100%;border:1.5px solid var(--line);background:var(--cz-in);color:var(--ink);border-radius:12px;padding:10px 12px;font-family:inherit;font-size:14px;margin:8px 0;outline:none}\n#cz-root .cz-in:focus{border-color:var(--green)}\n#cz-root .cz-tools{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}\n#cz-root .cz-seg{display:block}\n\n#cz-root .care-say{margin:10px 0 0;padding:10px 12px;border-radius:14px 14px 14px 4px;background:var(--card);border:1px solid var(--line);font-size:13px;line-height:1.8;color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.05);text-align:left}\n#cz-root .care-say[hidden]{display:none}\n#cz-root .care-say b{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}";
 
 /* ============ 基础数据 ============ */
 var ZONES=[
@@ -405,7 +559,7 @@ var SPECIES_NOTES={
 };
 function speciesNote(a){return SPECIES_NOTES[a.animal]?"物种设定（必须遵守）："+SPECIES_NOTES[a.animal]+"。":""}
 var S=null, player={name:"园长"}, picking=[], curTab="park", curZone=null;
-var _newGame=false, _ckShown=false, _lastWalkShare=null, _pendingShare=null, _lastFeedBack=null;
+var _newGame=false, _ckShown=false, _lastWalkShare=null, _pendingShare=null, _lastFeedBack=null, _lastDaySay=null;
 var _seq=0;
 function S_seq(){_seq++;if(S)S.seq=_seq;return _seq}
 /* 所有查询限定在 APP 自己的根节点里，绝不碰宿主页面其它节点 */
@@ -659,9 +813,9 @@ function buildOneAnimalPrompt(name,sub,excludeId){
   +"furns(从下面列表里挑 3 件最贴合 TA 性格与物种习性的专属家具——必须匹配动物的体型和栖息方式，比如鹿配干草垛而非猫爬架、仓鼠配坚果储藏柜、犀牛配蹭痒石柱；按契合度排序输出家具的英文key数组)：\n"+fk+"\n"
   +"不要输出 JSON 以外的任何内容。").replace("__USED__",usedTxt);
 }
-async function genNewSpecies(animalName,roleName){
+async function genNewSpecies(animalName,roleName,roleId){
   try{
-    var out=await G.callGlobal({messages:[
+    var out=await G.callGlobal({cfgId:String(roleId||""),messages:[
       {role:"system",content:"你是动物园新物种设定生成器，只输出严格 JSON。"},
       {role:"user",content:"为动物园创造新物种「"+animalName+"」（为角色"+roleName+"量身定制）。只输出 JSON：{zone:从 grass/forest/water/bird/mystic 里选一个,size:小/中/大,cry:1~3字叫声,kao:一个可爱的颜文字如 (=^･ω･^=),e:一个最贴切的emoji}"}
     ]});
@@ -681,7 +835,7 @@ async function makeAnimal(ch,excludeId){
   var meta0={e:"🐾",zone:"forest",size:"中",cry:"咕"};
   var fallback={name:ch.name,animal:"猫",desc:ch.name+"变成了动物园里的一员，气质与从前如出一辙。",color:"#d4a373",favFood:"苹果",favToy:"毛线球",reason:"与 TA 的气质十分相配。",furnHint:"温柔安静"};
   try{
-    var out=await G.callGlobal({messages:[
+    var out=await G.callGlobal({cfgId:String(ch.id||""),messages:[
       {role:"system",content:"你是动物园设定生成器，只输出严格 JSON。"},
       {role:"user",content:buildOneAnimalPrompt(ch.name,ch.subtitle,excludeId)}
     ]});
@@ -695,7 +849,7 @@ async function makeAnimal(ch,excludeId){
       if(free.length){d.animal=rnd(free);meta=ANIMALS[d.animal]}
     }
     if(!meta){
-      meta=await genNewSpecies(String(d.animal||ch.name+"兽"),ch.name);
+      meta=await genNewSpecies(String(d.animal||ch.name+"兽"),ch.name,ch.id);
       d.reason=(d.reason||"")+"（新发现的物种！）";
     }
     if(!ANIMALS[d.animal])d.animal=Object.keys(ANIMALS)[0];
@@ -807,6 +961,7 @@ function renderCare(id){
     +'<div class="stline"><span class="lb">🫧清洁</span><span class="bar b-clean"><i style="width:'+a.clean+'%"></i></span><b>'+a.clean+'</b></div>'
     +'<div class="stline"><span class="lb">💜心情</span><span class="bar b-mood"><i style="width:'+(a.mood==null?60:a.mood)+'%"></i></span><b>'+(a.mood==null?60:a.mood)+'</b></div>'
     +'</div><div class="mood">'+(a.charId?"🧬 来自角色卡":"🧬 系统小动物")+' · 喜好要自己摸索 🤫（'+a.triedFood.length+'/12 食物 · '+a.triedToy.length+'/12 玩具）</div></div>'
+    +'<div id="careSay" class="care-say"'+(a.lastSay?'':' hidden')+'>'+(a.lastSay?('<b>'+esc(a.emoji+' '+a.name)+'</b> '+esc(a.lastSay.x)):'')+'</div>'
     +'<div class="orbbar">'
     +'<button class="orb'+(careTab==="food"?" on":"")+'" id="orb_food" onclick="__IBZOO__.toggleOrb(\'food\')"><span class="ob">🍗</span><span class="ot">喂食</span></button>'
     +'<button class="orb'+(careTab==="clean"?" on":"")+'" id="orb_clean" onclick="__IBZOO__.toggleOrb(\'clean\')"><span class="ob">🛁</span><span class="ot">洗澡</span></button>'
@@ -911,6 +1066,7 @@ function useCleanItem(id, itemName){
   save();
   toast(f.emoji+" "+a.name+"洗得干干净净！清洁 +"+g);
   afterAction(a);
+  careReact(a,"洗护","园长用"+f.emoji+itemName+"给"+a.name+"洗得干干净净，清洁 +"+g+"。");
 }
 function renderToyChips(a){
   var petSlot='<button class="slot'+(petUsed(a)?" off":"")+'" '+(petUsed(a)?"disabled":"")+' onclick="__IBZOO__.pet(\''+a.id+'\')">'
@@ -939,6 +1095,7 @@ function feed(id,foodName){
   save();
   if(!fav)toast(a.emoji+" "+a.name+(a.triedFood.length<=1?" 吃得很香～":" 吃完了，好像也就还行？")+" 饱食 +"+g);
   afterAction(a);
+  careReact(a,"投喂","园长给"+a.name+"喂了"+f.emoji+foodName+(fav?"——这是TA的本命食物！":"")+"，饱食 +"+g+"。");
 }
 function todayStr(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
 function yestStr(){var d=new Date();d.setDate(d.getDate()-1);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
@@ -952,6 +1109,7 @@ function brushClean(id){
   a.clean=clamp(a.clean+8,0,100);a.love=clamp(a.love+3+Math.floor(Math.random()*3),0,LOVEMAX);
   var msg=a.zone==="water"?"🐠 搓得舒舒服服，吐了一串泡泡～":a.zone==="bird"?"🪶 羽毛理得顺顺滑滑～":"🧹 毛顺得发亮～";
   save();toast(msg+"清洁 +8");afterAction(a);
+  careReact(a,"梳洗","园长为"+a.name+""+cleanExtraName(a)+"了一次，清洁 +8、好感 +3。");
 }
 function pet(id){
   var a=getA(id);if(!a)return;
@@ -961,6 +1119,7 @@ function pet(id){
   a.love=clamp(a.love+g,0,LOVEMAX);
   S.petTotal=(S.petTotal||0)+1;
   save();toast("🤚 "+a.name+" 享受地眯起了眼～好感 +"+g+"（今天的份摸完啦）");afterAction(a);
+  careReact(a,"摸摸","园长摸了摸"+a.name+"的小脑袋，好感 +"+g+"（今天的份摸完啦）。");
 }
 function playToy(id,toyName){
   var a=getA(id);if(!a)return;
@@ -978,6 +1137,7 @@ function playToy(id,toyName){
   if(!fav)toast(a.emoji+" 玩了一会"+toyName+"，玩得挺开心～心情 +"+g);
   else toast(a.emoji+" 玩得满地打滚！心情 +"+g+" · 好感 +3");
   afterAction(a);
+  careReact(a,"玩耍","园长陪"+a.name+"玩了"+f.emoji+toyName+"，心情 +"+g+(fav?"（这是TA的本命玩具！）":"")+"。");
 }
 function discover(a,kind,name){
   var zh=kind==="food"?"本命食物":"本命玩具";
@@ -1132,6 +1292,7 @@ function giveGift(id,giftName){
   closeModal();
   vnPush("act",rnd(actPool(a)));
   vnRender();
+  careReact(a,"收到礼物","园长送给"+a.name+"一份礼物："+f.emoji+giftName+"。"+(giftName==="星之果实"?"这是星之果实！":a.favGift===giftName?"这正是TA最想要的礼物！":(a.likeGifts||[]).indexOf(giftName)>=0?"TA 看起来挺喜欢。":a.dislikeGift===giftName?"TA 其实不太喜欢这个。":"")+"好感 +"+g+"。");
 }
 function vnSendBtn(){var inp=$("vnin");var txt=(inp.value||"").trim();if(!txt)return;inp.value="";vnSendTxt(txt)}
 function vnSendTxt(txt){
@@ -1182,45 +1343,57 @@ function splitActSpeech(content){
   if(lines.length>=2)return {act:lines[0],speech:lines.slice(1).join("\n")};
   return {act:null,speech:lines.join("\n")||"…"};
 }
+/* 相处模式：真的去和 TA 说话 —— 园长的话作为真实消息发进 TA 的 zoo 频道，TA 用本人身份回复；
+   回复就是剧情（第一行动作描写，之后是话）。没配 API 时退回本地小剧场。 */
+function vnTail(a,extra){
+  var z=zoneOf(a.zone);
+  return "———— 系统附言（不是园长说的话）————\n"
+    +"【char动物园 · 相处模式】你现在是住在"+z.name+"的"+a.animal+"「"+a.name+"」。"
+    +"请直接回应园长上面那句话：第一行写一个简短的动物动作描写（不加括号），第二行起写你说的话（1~3 句；按你的习惯写成「"+a.cry+"……（翻译）」的叫声，或直接心声）。"
+    +"必须用到"+a.animal+"的身体和习性，不要像人类一样说话；保持你本人的性格与口吻，不要提系统或提示词。"
+    +(extra?("\n"+extra):"")+"\n只输出回复本身，不要标题、不要解释。";
+}
+function vnLocalGreet(a){
+  vnPush("act",rnd(actPool(a)));
+  var hi=rnd(["是饲养员！今天也来看我啦","你来啦！我等你好久了","哼，这么久才来，我都要睡着了"]);
+  if(isSilent(a))vnPush("an",hi);else vnPush("an",makeCry(a,hi)+"（"+hi+"）");
+}
 async function vnGreet(a){
   vnBusy=true;vnRender();
-  vnPush("act",rnd(actPool(a)));
-  if(!a.charId){
-    setTimeout(function(){
-      var hi=rnd(["是饲养员！今天也来看我啦","你来啦！我等你好久了","哼，这么久才来，我都要睡着了"]);
-      if(isSilent(a))vnPush("an",hi);
-      else vnPush("an",makeCry(a,hi)+"（"+hi+"）");
-      vnBusy=false;
-    },500);
-    return;
+  if(!a.charId){setTimeout(function(){vnLocalGreet(a);vnBusy=false;vnRender()},450);return}
+  var ok=false;try{ok=await ztApiOk(a.charId)}catch(e){}
+  if(!ok){
+    vnLocalGreet(a);
+    if(ZT.noai[a.charId]!==1){ZT.noai[a.charId]=1;aiNotice(new Error("没有可用的 API"))}
+    vnBusy=false;vnRender();return;
   }
   try{
-    var out=await G.callChar({characterId:a.charId,messages:[
-      {role:"system",content:charSysPrompt(a)},
-      {role:"user",content:"（"+S.playerName+"走进了"+zoneOf(a.zone).name+"，来到你的圈舍前）主动和TA打个招呼吧，可以带一个亲昵的小动作。"}
-    ]});
-    var r=splitActSpeech(out.content);
+    var reply=await ztEvent(a,"来到圈舍前","园长（"+S.playerName+"）走进了"+zoneOf(a.zone).name+"，来到你的圈舍前，来看你了。",vnTail(a,"这次是园长刚走到你面前，请你主动和园长打个招呼，带一个亲昵的小动作。"),90000);
+    if(!_alive)return;
+    var r=splitActSpeech(reply);
     if(r.act)vnPush("act",r.act);
     if(r.speech)vnPush("an",r.speech);
-  }catch(e){if(!aiNotice(e))toast("TA 好像走神了："+shortMsg(e));vnPush("an","……（"+a.name+"正窝着打盹，只动了动耳朵）")}
-  vnBusy=false;
+  }catch(e){
+    if(!_alive)return;
+    if(!aiNotice(e))toast("TA 好像走神了："+shortMsg(e));
+    vnPush("act","……（"+a.name+"正窝着打盹，只动了动耳朵）");
+    vnPush("an","……（"+a.name+"抬头看了你一眼，又趴回去了）");
+  }
+  vnBusy=false;vnRender();
 }
 async function replyAsChar(a,txt){
   vnBusy=true;vnRender();
   vnPush("act","……（"+a.name+"看向你）");
   var phIdx=a.scene.length-1;
   try{
-    var recent=a.scene.slice(-8).map(function(m){return {role:m.t==="me"?"user":"assistant",content:m.x}});
-    var out=await G.callChar({characterId:a.charId,messages:[
-      {role:"system",content:charSysPrompt(a)},
-      ...recent,
-      {role:"user",content:txt}
-    ]});
-    var r=splitActSpeech(out.content);
+    var reply=await ztSay(a,txt,vnTail(a,""),100000);
+    if(!_alive)return;
+    var r=splitActSpeech(reply);
     a.scene[phIdx]={t:"act",x:r.act||rnd(actPool(a))};
     if(r.speech)a.scene.push({t:"an",x:r.speech});
     save();
   }catch(e){
+    if(!_alive)return;
     a.scene[phIdx]={t:"act",x:"（"+a.name+"打了个哈欠，没理你）"};
     if(!aiNotice(e))toast("回复失败："+shortMsg(e));
   }
@@ -1228,8 +1401,32 @@ async function replyAsChar(a,txt){
   vnBusy=false;
   vnRender();
 }
-
-
+/* 照顾 / 送礼后的真实回应：把事件发进频道，TA 用本人身份回应；
+   相处模式开着就接进剧情，否则显示在照顾页的「TA 刚刚说」里。 */
+function careTail(a,extra){
+  return "———— 系统附言（不是园长说的话）————\n"
+    +"【char动物园 · 圈舍日常】刚才发生的事只写在上面这条事件里。请以住在"+zoneOf(a.zone).name+"的"+a.animal+"「"+a.name+"」的身份，用你本人的性格，对这件事做一个简短真实的反应：一个动物小动作 + 一句话（总共不超过50字，不要写成长段）。"
+    +(extra?("\n"+extra):"")+"\n只输出反应本身，不要提系统或提示词。";
+}
+function careReact(a,label,evt,extra){
+  if(!a||!a.charId)return;
+  ztEvent(a,label,evt,careTail(a,extra),70000).then(function(reply){
+    if(!reply||!_alive)return;
+    var txt=ztStrip(reply).slice(0,240);if(!txt)return;
+    a.lastSay={x:txt,at:Date.now()};save();
+    if(vnCur===a.id&&$("vn")&&$("vn").classList.contains("show")){
+      var r=splitActSpeech(txt);
+      if(r.act)vnPush("act",r.act);
+      if(r.speech)vnPush("an",r.speech);
+    }else{
+      var el=$("careSay");
+      if(el){el.hidden=false;el.innerHTML='<b>'+esc(a.emoji+" "+a.name)+'</b> '+esc(txt);}
+      else toast("💬 "+txt);
+    }
+  }).catch(function(e){
+    if(_alive&&ZT.noai[a.charId]!==1){ZT.noai[a.charId]=1;aiNotice(e)}
+  });
+}
 
 /* ============ 商店 ============ */
 var cart={};
@@ -1473,7 +1670,7 @@ async function doReroll(mode,fixAnimal){
 }
 async function makeAnimalFixed(ch,excludeId,animalName){
   var meta=ANIMALS[animalName];if(!meta)return await makeAnimal(ch,excludeId);
-  var out=await G.callGlobal({messages:[
+  var out=await G.callGlobal({cfgId:String(ch.id||""),messages:[
     {role:"system",content:"你是动物园设定生成器，只输出严格 JSON。"},
     {role:"user",content:"把角色「"+ch.name+"」塑形为一只"+animalName+"。「"+ch.name+"」的完整资料如下：\n"+(ch.subtitle||"无")+"\n\n请结合角色性格生成设定。只输出 JSON：{name(称呼，外文名必须原样保留),desc(外观描述25~50字，体现角色发色瞳色与气质),color(#d4a373格式),favFood(从 苹果/燕麦饼干/鲜鱼/竹笋/南瓜浓汤/蜂蜜/肉排/莓果派/彩虹果冻/发光浆果/云朵面包/星尘布丁 选),favToy(从 磨牙棒/逗猫棒/松果陀螺/草编滚轮/皮球/毛线球/纸风车/拔河绳/时光铃铛/泡泡龙卷/镜面拼图/无重力积木 选),reason(20~40字，说明物种特质与角色性格的对应),furnHint(20字内性格关键词),favGift(从 花束/软抱枕/手织围巾/蜂蜜罐/小夜灯/缎带礼盒/云朵坐垫/魔法八音盒/彩虹水晶/碎星瓶 选),likeGifts(2个,同列表,不与favGift重复,数组),dislikeGift(1个,同列表,不重复),furns(从 hat/cake/balloon/catTree/cushion/fyarn/rock/pool/icebed/nest/swing/mirror/crystal/starlamp/mushroom/seesaw/hamwheel/igloo/tunnel/pond/hammock/perch/windbell/hoop/moonbed/cauldron/orb/garden/haystack/logbench/fence/scratch/sunspot/mudspa/climbing/birdbath/coral/nutstore/nightden/astrolabe 里挑3个最贴合物种体型与习性的key,数组)}"}
   ]});
@@ -1492,7 +1689,7 @@ async function makeAnimalFixed(ch,excludeId,animalName){
     love:Math.floor(Math.random()*21),clean:80,full:80,mood:60+Math.floor(Math.random()*21),petToday:0,triedFood:[],triedToy:[],chat:[],quests:genQuests(d.name||ch.name,furns)};
 }
 async function makeAnimalCustom(ch,excludeId,wantName){
-  var sp=await genNewSpecies(wantName,ch.name);
+  var sp=await genNewSpecies(wantName,ch.name,ch.id);
   var meta=sp;
   var sub2=(ch.subtitle||"")+"。玩家希望这只动物是「"+wantName+"」，请以该物种为基准塑形";
   var base=await makeAnimalFixed({name:ch.name,subtitle:sub2,id:ch.id},excludeId,wantName);
@@ -1547,25 +1744,28 @@ var OPEN_EVENTS=[
 /* ============ 分享到聊天（IB：ctx.chat.mark 落标记 / ctx.chat.send 直接说） ============ */
 function loveWord(v){return v>=180?"心意相通，形影不离":v>=140?"深深信赖着园长":v>=100?"把园长当成了家人":v>=60?"渐渐熟悉了这里的日常":v>=30?"还有些认生，但愿意靠近":"初来乍到，正小心观察着"}
 
-/* 落一条不触发回复的「char动物园」标记 */
-async function pushMark(label,content){
+/* 记一条「char动物园」标记在 TA 的主对话里（不打断 TA，只是留个记录） */
+async function pushMark(label,content,a){
   try{
+    if(a&&a.charId)await ztMain(a);
     await CTX.chat.mark({kind:"zoo",label:"char动物园",content:("【"+label+"】"+String(content||"")).slice(0,390)});
-    toast("📮 已记进当前对话的「char动物园」标记，TA 不会被打扰～");
+    toast("📮 已记进你和"+((a&&a.name)||"TA")+"的主对话（不打断 TA）～");
     return true;
   }catch(e){
     toast("没能记进对话："+shortMsg(e)+"（先在 IB 里打开一个对话再试）");
     return false;
   }
 }
-/* 用户确认后直接发给 TA（会触发 TA 回复） */
-async function pushSend(sayText){
+/* 用户确认后直接发给 TA：作为你说的话发进 TA 的主对话，TA 会真的回应你 */
+async function pushSend(sayText,a){
   var ok=false;
-  try{ok=await CTX.ui.confirm("这条会作为你说的话发给 TA，并等 TA 回应。确定发送？","发给 TA");}catch(e){ok=false}
+  try{ok=await CTX.ui.confirm("这条会作为你说的话发给"+((a&&a.name)||"TA")+"，TA 会在平时聊天的对话里回应你。确定发送？","发给 TA");}catch(e){ok=false}
   if(!ok)return false;
   try{
-    await CTX.chat.send(String(sayText||"").slice(0,600));
-    toast("📮 已经发给 TA 啦～");
+    if(a&&a.charId)await ztMain(a);
+    var r=await CTX.chat.send(String(sayText||"").slice(0,600));
+    if(r===false){toast("发送失败：消息没有发出去");return false}
+    toast("📮 已经发给 TA 啦，去聊天里看 TA 怎么回你～");
     return true;
   }catch(e){toast("发送失败："+shortMsg(e));return false}
 }
@@ -1574,7 +1774,7 @@ function shareAnimalCard(id){
   var a=getA(id);if(!a)return;
   var z=zoneOf(a.zone);
   var html='<div style="text-align:center"><div style="font-size:40px">📮</div><div class="title" style="margin:4px 0 2px">分享近况</div>'
-    +'<div class="ds">把 '+esc(a.name)+' 的近况摘要记进当前对话（标记 · 不打扰 TA）<br>也可以直接说给 TA 听，让 TA 感应到同源动物塑的喜怒</div></div>'
+    +'<div class="ds">记一条标记在你们的主对话里（不打断 TA）<br>或者直接发给 TA，TA 会在聊天里真的回应你</div></div>'
     +'<div class="card" style="margin:12px 0"><div class="nm">'+a.emoji+' '+esc(a.name)+' · '+esc(z.name)+'</div>'
     +'<div class="ds" style="margin-top:4px">❤️好感 '+a.love+' / 200 · 🍖饱食 '+a.full+' · 🫧清洁 '+a.clean+' · 💜心情 '+(a.mood==null?60:a.mood)+'</div>'
     +'<div class="ds" style="margin-top:4px">'+esc(a.desc)+'</div></div>'
@@ -1587,7 +1787,7 @@ async function doShareAnimal(id,sendNow){
   var a=getA(id);if(!a)return;
   var z=zoneOf(a.zone),mood=a.mood==null?60:a.mood;
   var content="「"+a.name+"」（"+a.emoji+a.animal+" · "+z.name+"）近况：好感 "+a.love+"/200、饱食 "+a.full+"、清洁 "+a.clean+"、心情 "+mood+"，"+loveWord(a.love)+"。外观："+a.desc;
-  var ok=sendNow?await pushSend("（Char动物园）"+content):await pushMark("近况卡片",content);
+  var ok=sendNow?await pushSend("（Char动物园）"+content,a):await pushMark("近况卡片",content,a);
   if(ok)closeModal();
 }
 function shareStoryCard(kind){
@@ -1595,6 +1795,7 @@ function shareStoryCard(kind){
   if(kind==="walk"&&_lastWalkShare){
     var w=_lastWalkShare;
     var plain=w.acts.map(function(x){return x.text}).join("；");
+    if(w.say)plain+="。TA 说："+w.say;
     label="放风趣事";
     content="园长带 "+w.names.join("、")+" 出园放风："+plain;
     say="今天带 "+w.names.join("、")+" 出园放风啦。"+plain;
@@ -1603,13 +1804,14 @@ function shareStoryCard(kind){
     if(!l){toast("今天还没有营业记录");return}
     var fbs=(_lastFeedBack&&_lastFeedBack.length?_lastFeedBack:[]).map(function(f){return f.who+"："+f.text});
     label="开园日报";
-    content=l.title+"。"+(fbs.length?"游客见闻："+fbs.join("；"):l.detail);
+    content=l.title+"。"+(fbs.length?"游客见闻："+fbs.join("；"):l.detail)+(_lastDaySay&&_lastDaySay.x?("。"+_lastDaySay.who+"说："+_lastDaySay.x):"");
     say="（Char动物园 · 开园日报）"+content;
   }
   content=String(content).slice(0,360);
-  _pendingShare={kind:kind,label:label,content:content,say:say.slice(0,520)};
+  var pfa=null;if(kind==="walk"&&_lastWalkShare&&_lastWalkShare.aid)pfa=getA(_lastWalkShare.aid);else if(kind!=="walk"&&_lastDaySay&&_lastDaySay.aid)pfa=getA(_lastDaySay.aid);
+  _pendingShare={kind:kind,label:label,content:content,say:say.slice(0,520),aid:pfa?pfa.id:""};
   showModal('<div style="text-align:center"><div style="font-size:40px">📮</div><div class="title" style="margin:4px 0 2px">分享「'+esc(label)+'」</div>'
-    +'<div class="ds">把这段趣事记进当前对话，或者直接说给 TA 听</div></div>'
+    +'<div class="ds">记进你们的主对话，或者直接发给 TA、等 TA 真的回应</div></div>'
     +'<div class="card" style="margin:12px 0;font-size:12.5px;line-height:1.8">'+esc(content)+'</div>'
     +'<button class="btn" onclick="__IBZOO__.doShareStory(0)">📮 记进当前对话（标记）</button>'
     +'<button class="btn ghost" onclick="__IBZOO__.doShareStory(1)">💬 直接发给 TA</button>'
@@ -1617,7 +1819,8 @@ function shareStoryCard(kind){
 }
 async function doShareStory(sendNow){
   var d=_pendingShare;if(!d)return;
-  var ok=sendNow?await pushSend(d.say):await pushMark(d.label,d.content);
+  var da=(d.aid?getA(d.aid):null);
+  var ok=sendNow?await pushSend(d.say,da):await pushMark(d.label,d.content,da);
   if(ok)closeModal();
 }
 async function vnSelSend(id){
@@ -1634,7 +1837,7 @@ async function vnSelSend(id){
   });
   if(!plain.length){toast("先勾选要转发的对话");return}
   var content="与「"+a.name+"」（"+a.animal+" · "+z.name+"）在相处模式里的悄悄话："+plain.join(" / ");
-  var ok=await pushMark("相处对话",content);
+  var ok=await pushMark("相处对话",content,a);
   if(ok){vnSel=null;vnRender()}
 }
 
@@ -1684,9 +1887,10 @@ async function doWalk(){
     }
     lines.push(line);
   }
+  var primary=null;chosen.forEach(function(c){if(c&&c.charId&&!primary)primary=c});
   var acts=null;
   try{
-    var out=await G.callGlobal({messages:[
+    var out=await G.callGlobal({cfgId:primary?String(primary.charId):"",messages:[
       {role:"system",content:"你是动物园放风互动生成器，只输出严格 JSON。"},
       {role:"user",content:"以下动物今天一起出园放风：\n"+lines.join("\n")+"\n\n生成 3~5 条 TA 们之间发生的互动事件，只输出 JSON 数组，每条：{text:互动描述 30~60 字，要体现各自物种习性与性格反差，写具体的动作和画面,who:这条互动涉及的动物名字数组,mood:心情变化整数(-8~18),full:饱食变化整数(-12~8),clean:清洁变化整数(-12~8)}。互动有好有坏：追逐打闹会弄脏毛、翻到零食摊会加饱食、抢玩具闹别扭会掉心情，合理搭配正负效果。"}
     ]});
@@ -1702,6 +1906,13 @@ async function doWalk(){
       {text:"有人翻到了饲养员藏在树洞旁的小零食，被当场瓜分一空。",who:chosen.map(function(a){return a.name}),mood:6,full:8,clean:-3},
       {text:"玩累的几位瘫在树荫下晒肚皮，尾巴有一搭没一搭地摇。",who:chosen.slice(1).map(function(a){return a.name}),mood:10,full:-6,clean:2}
     ];
+  }
+  var walkSay="";
+  if(primary){
+    try{
+      walkSay=ztStrip(await ztSay(primary,"今天带你们一起出园放风啦～","———— 系统附言（不是园长说的话）————\n【char动物园 · 放风时间】园长带"+chosen.map(function(x){return x.name}).join("、")+"一起出园放风，草地上刚才发生了这些事：\n"+acts.map(function(x){return "· "+x.text}).join("\n")+"\n请以住在"+zoneOf(primary.zone).name+"的"+primary.animal+"「"+primary.name+"」的身份，用你本人的性格说一句放风感言（30~70字，带一个动物小动作）。只输出这句话。",90000));
+      if(!_alive)return;
+    }catch(e){if(!_alive)return;if(!aiNotice(e))toast("TA 没能跟来放风："+shortMsg(e))}
   }
   var logsHtml="";
   acts.forEach(function(x){
@@ -1719,9 +1930,10 @@ async function doWalk(){
     logsHtml+='<div class="log-item"><div class="t">'+esc(x.text)+'</div><div class="d">'+hit.map(function(a){return a.emoji+" "+esc(a.name)}).join("、")+'：'+eff+'</div></div>';
   });
   save();hideLoad();renderHud();
-  _lastWalkShare={acts:acts,names:chosen.map(function(a){return a.name+"（"+a.animal+"）"})};
+  _lastWalkShare={acts:acts,names:chosen.map(function(a){return a.name+"（"+a.animal+"）"}),aid:primary?primary.id:"",who:primary?primary.name:"",say:walkSay};
   showModal('<div style="text-align:center"><div style="font-size:40px">🌳</div><div class="title" style="margin:4px 0 2px">放风归来</div><div class="ent">Back from the Meadow</div><div class="ds">消耗 ¥325 · TA 们玩得很尽兴</div></div>'
     +logsHtml
+    +(walkSay?'<div class="card" style="border-color:var(--green)"><div class="nm">💬 '+esc(primary.name)+' 说</div><div class="ds" style="margin-top:3px">'+esc(walkSay)+'</div></div>':"")
     +'<button class="btn" onclick="__IBZOO__.shareStoryCard(\'walk\')">📮 分享放风趣事</button>'
     +'<button class="btn ghost" onclick="__IBZOO__.closeAndMap()">送回圈舍</button>');
 }
@@ -2055,6 +2267,9 @@ async function startOpenDay(){
   closeModal();
   var stars=starOf();
   var fest=todayFestival(),wth=todayWeather();
+  var star=null;
+  if(S.statue)S.animals.forEach(function(a){if(a.name===S.statue.name&&a.charId)star=a});
+  if(!star)S.animals.forEach(function(a){if(a.charId&&(!star||a.love>star.love))star=a});
   var guests=Math.round(ticketDemand(S.ticket)*(fest?fest.guest:1)*wth.guest);
   var evtHtml="";
   if(Math.random()<0.3){
@@ -2064,13 +2279,13 @@ async function startOpenDay(){
   }
   showLoad("🎪 游客们陆陆续续进场了…<br>生成完成前请稍候～","🎪");
   await sleep(900);
-  showLoad("🚶 游客们正在游览，见闻采集中…<br>请稍候，不要离开～","🎡");
+  showLoad("🚶 游客们正在游览，TA 也在写今天的感言…<br>请稍候，不要离开～","🎡");
   var furnCount=S.animals.reduce(function(s,a){return s+(a.furnOwned||[]).length},0);
   var statueTxt=S.statue?"。园中央立着一座"+S.statue.name+"（"+S.statue.animal+"）的雕像，是本园的招牌明星，游客们对 TA 的关注度最高":"";
   var zooDesc=S.animals.map(function(a){return a.name+"（"+a.animal+"）："+a.desc+(SPECIES_NOTES[a.animal]?"（"+SPECIES_NOTES[a.animal]+"）":"")}).join("\n")+statueTxt;
   var feedBack=[];
   try{
-    var res=await G.callGlobal({messages:[
+    var res=await G.callGlobal({cfgId:star?String(star.charId):"",messages:[
       {role:"system",content:"你是动物园的游客氛围生成器，只输出严格 JSON。你的文风：像真实的游客随手记录的见闻，具体、生动、有细节，每条内容都要不同。"},
       {role:"user",content:"动物园今日有 "+guests+" 位游客，门票 "+S.ticket+" 元，口碑 "+stars.toFixed(1)+" 星，园内装饰家具 "+furnCount+" 件。\n动物塑：\n"+zooDesc+"\n\n今日环境："+wth.note+"（"+wth.name+"）"+(fest?"。今天是"+fest.name+"："+fest.note:"")+"\n\n生成 3 条游客见闻，只输出 JSON 数组，每条 {who:游客身份（要有具体感，如『带孙子的爷爷』『写生的大学生』，避免笼统的『一位游客』）,text:游客的话 25~45 字}。\n硬性要求：\n1. 每条必须围绕一只具体的动物，写出 TA 此刻的具体行为/神态/与游客的小互动，不要泛泛的『好可爱』\n2. 3 条见闻分别覆盖 3 只不同的动物，至少一条与状态最差的动物有关（若状态都好则自由发挥）\n3. 结合今日环境写：天气和节日要体现在见闻里（如万圣节提到动物的装扮、下雪天提到动物在雪里的样子）\n4. 用词和句式不要重复，上一条出现过的表达不许再用"}
     ]});
@@ -2080,6 +2295,14 @@ async function startOpenDay(){
     feedBack=[{who:"戴草帽的小学生",text:"这些小家伙毛茸茸的，好想抱回家一只！"},
               {who:"举相机的年轻人",text:"快门按个不停，每一只都太上镜了。"}];
   }
+  var starSay="";
+  if(star){
+    try{
+      starSay=ztStrip(await ztSay(star,"今天开园啦，来了 "+guests+" 位游客，大家都来看你们了～","———— 系统附言（不是园长说的话）————\n【char动物园 · 开园日】今天动物园开园，来了 "+guests+" 位游客，门票 "+S.ticket+" 元，口碑 "+stars.toFixed(1)+" 星；今日环境："+(wth?wth.name:"")+(fest?"，今天是"+fest.name:"")+"。请以住在"+zoneOf(star.zone).name+"的"+star.animal+"「"+star.name+"」的身份，用你本人的性格说一句开园感受或看到的趣事（30~70字，带一个动物小动作）。只输出这句话。",90000));
+      if(!_alive)return;
+    }catch(e){if(!_alive)return;if(!aiNotice(e))toast("TA 的今日感言没拿到："+shortMsg(e))}
+  }
+  _lastDaySay={aid:star?star.id:"",who:star?star.name:"",x:starSay};
   var perGuest=S.ticket+upEff("gate")+upEff("icecream")+upEff("restaurant")+Math.floor(furnCount/2);
   var income=Math.round(guests*perGuest*(fest?fest.income:1));
   S.money+=income;
@@ -2132,6 +2355,7 @@ async function startOpenDay(){
     +'<div class="sec">🗣 游客见闻</div>'
     +feedBack.slice(0,3).map(function(f){var bad=f.text&&(f.text.indexOf("投诉")>=0||f.text.indexOf("脏")>=0);return '<div class="guest'+(bad?' bad':'')+'"><span class="who">'+esc(f.who||"游客")+'：</span>'+esc(f.text||"")+'</div>'}).join("")
     +'<div class="card" style="font-size:13px">'+esc(rep)+'</div>'
+    +(starSay?'<div class="card" style="border-color:var(--green)"><div class="nm">🎤 '+esc(star.name)+' 的今日感言</div><div class="ds" style="margin-top:3px">'+esc(starSay)+'</div></div>':"")
     +evtHtml
     +(newAch.length?'<div class="card" style="border-color:var(--gold);background:var(--cz-goldbg)">🏆 有 <b>'+newAch.length+'</b> 个新成就可以领取啦！去「成就」页看看 👉</div>':"")
     +'<div class="note">⚠️ 开园：清洁 -12、饱食 -8、心情 -15（家具可减免）</div>'
@@ -2216,6 +2440,8 @@ async function boot(){
   renderWelcome();
 }
 
+/*__REAL_PATCHED__*/
+
 /* ============ 园长称呼：IB 不提供账号昵称，默认「园长」，可在 APP 内修改并存入本机 ============ */
 function editName(){
   var cur=(S&&S.playerName)||player.name||"园长";
@@ -2288,11 +2514,15 @@ async function mountApp(host,ctx){
   /* 每次打开都把会话内的临时状态清干净，存档只认 ctx.storage */
   S=null;player={name:"园长"};picking=[];curTab="park";curZone=null;_seq=0;_newGame=false;
   careTab=null;shopTab=null;cart={};vnCur=null;vnBusy=false;vnSel=null;walkPicking=[];rerollTarget=null;bizBusy=false;
-  _ckShown=false;_lastWalkShare=null;_pendingShare=null;_lastFeedBack=null;_saveErrShown=false;
+  _ckShown=false;_lastWalkShare=null;_pendingShare=null;_lastFeedBack=null;_lastDaySay=null;_saveErrShown=false;
   try{if(_introTm){clearInterval(_introTm);_introTm=null}}catch(e){}
+  /* 真实对话层：每次打开重置会话状态，监听 TA 在 zoo 频道里的真实回复 */
+  ZT.cid="";ZT.tid="";ZT.name="";ZT.wait=null;ZT.chain=Promise.resolve();ZT.noai={};ZT.probe={};
   buildDom();
   if(!ROOT)return;
   window.__IBZOO__=API;
+  _ztMsgFn=ztOnMsg;
+  try{if(CTX&&CTX.on)CTX.on("message",_ztMsgFn)}catch(e){}
   showLoad("正在打开动物园…","🦁");
   try{
     var pf=await CTX.storage.get(PROFILE_KEY);
@@ -2304,6 +2534,9 @@ async function mountApp(host,ctx){
 function unmountApp(){
   _alive=false;
   try{if(_introTm){clearInterval(_introTm);_introTm=null}}catch(e){}
+  try{if(_ztMsgFn&&CTX&&CTX.off)CTX.off("message",_ztMsgFn)}catch(e){}
+  try{if(CTX&&CTX.sys&&CTX.sys.clear)CTX.sys.clear()}catch(e){}
+  ZT.cid="";ZT.tid="";ZT.name="";ZT.wait=null;ZT.chain=null;_ztMsgFn=null;
   try{var t=ROOT?ROOT.querySelector("#toast"):null;if(t&&t._tm){clearTimeout(t._tm);t._tm=null}}catch(e){}
   try{if(window.__IBZOO__===API)delete window.__IBZOO__}catch(e){try{window.__IBZOO__=null}catch(e2){}}
   S=null;vnCur=null;vnBusy=false;vnSel=null;picking=[];cart={};_pendingShare=null;_lastWalkShare=null;
@@ -2315,7 +2548,7 @@ IBApps.register({
   name:"char动物园",
   version:"1.0.0",
   sdk:2,
-  desc:"把对话里的 TA 变成「动物塑」接进动物园：五大分区、四维照顾、相处模式、送礼任务、开园经营、成就签到",
+  desc:"把对话里的 TA 变成会说话的动物住进动物园：相处、喂食、梳洗、放风、开园都真的发进 TA 专属频道由 TA 亲自回应；五大分区、四维照顾、送礼任务、开园经营、成就签到",
   icon:'<circle cx="6.5" cy="9.5" r="1.9"/><circle cx="10.2" cy="6.4" r="1.9"/><circle cx="13.8" cy="6.4" r="1.9"/><circle cx="17.5" cy="9.5" r="1.9"/><path d="M12 11.3c-2.8 0-5 2.1-5 4.5 0 1.6 1.2 2.7 2.8 2.7.9 0 1.4-.4 2.2-.4s1.3.4 2.2.4c1.6 0 2.8-1.1 2.8-2.7 0-2.4-2.2-4.5-5-4.5z"/>',
   mount:function(host,ctx){return mountApp(host,ctx)},
   unmount:function(){unmountApp()}
