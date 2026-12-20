@@ -1,10 +1,11 @@
 /* IB 桌面 APP · char动物园 v1.0.0
    移植自小手机（SullyOS）桌面插件「char动物园」1.3.0（作者：工坊），按 IB 机 SDK 2 契约重写为单个 .js 文件。
-   ★ 真实互动（不是单机小剧场）：
-   · 每只动物都对应一个真实的 TA 对话——进入时在 TA 名下开一个安静频道「char动物园 · 名字」（ctx.chat.openThread），
+   ★ 真实互动（不是单机小剧场，也不另开子频道）：
+   · 每只动物都对应一个真实的 TA 对话——全部直接走 TA 的主线对话（ctx.chat.open），
      并用 ctx.sys.set 告诉 TA「你现在在 char动物园 里是一只什么动物」；
-   · 相处模式、喂食/洗澡/玩耍/抚摸/送礼、放风、开园：都真的把事件作为消息发进频道（ctx.chat.send / ctx.chat.nudge），
-     TA 用本人真实的角色设定、记忆和你们的关系亲自回复（ctx.on('message') 收回剧情的）；
+   · 相处模式、喂食/洗澡/玩耍/抚摸/送礼、放风、开园：都作为静默消息真的发进主线的这一轮
+     （ctx.chat.send(...,{quiet:true}) / ctx.chat.nudge({...,quiet:true})）：真实入库、进历史和记忆，
+     但不在主聊天界面刷气泡；TA 用本人真实的角色设定、记忆和你们的关系亲自回复（ctx.on('message') 收回剧情）；
    · 分享「直接发给 TA」走 TA 的主对话，TA 会在平时聊天的窗口里真的回应你；
    · 动物塑形前会先读 TA 最近的真实聊天片段来判断性格；没配 API 时自动退回园里的本地小剧场。
    其余：存档走 ctx.storage（随 IB 备份走）；五大分区、四维照顾、送礼任务、开园经营、成就签到、出园放风全部保留；
@@ -32,8 +33,9 @@ function aiNotice(e){
 
 /* ============ 真实对话层：把「园里发生的事」真的说给 TA 听 ============
    以前（小手机插件）是 AI 一次性生成一段文字，像单机游戏；
-   现在每只动物在 TA 名下有一个安静频道（kind:'zoo'），互动 = 真的发消息 / 发事件，
-   TA 用真实的角色设定和记忆回复，回复又被收回剧情（ctx.on('message')）。 */
+   现在全部走 TA 的主线对话（不 openThread、不另开频道）：互动 = 静默消息 / 静默事件，
+   真实入库、进主线历史和记忆，只是不在主聊天界面渲染（ibQuiet 标记）；
+   TA 用真实的角色设定、全局记忆和近期主线上下文回复，回复又被收回剧情（ctx.on('message')）。 */
 var ZT={cid:"",tid:"",name:"",wait:null,chain:null,noai:{},probe:{}};
 var _ztMsgFn=null;
 function ztChain(){
@@ -62,12 +64,12 @@ function ztApiOk(cid){
   });
   return ZT.probe[cid];
 }
-function ztThreadName(a){return "char动物园 · "+(a&&a.name?a.name:"园区")}
 /* 告诉 TA：你现在在 char动物园 里是什么动物、什么状态、该怎么回 */
 function ztSysText(a){
   var z=zoneOf(a.zone);
-  return "【char动物园】你正和园长（"+S.playerName+"）一起玩「char动物园」：在这个频道里，你以动物形态住在「"+z.name+"」，是名叫「"+a.name+"」的"+a.animal+"（体型"+a.size+"，叫声“"+a.cry+"”）。"
+  return "【char动物园】你正和园长（"+S.playerName+"）一起玩「char动物园」，这里就是你和园长平时聊天的主线对话（不另开频道）：在园里你以动物形态住在「"+z.name+"」，是名叫「"+a.name+"」的"+a.animal+"（体型"+a.size+"，叫声“"+a.cry+"”）。"
     +"外观与气质："+(a.desc||"无")+(a.reason?"；塑形原因："+a.reason:"")+"。\n"
+    +"园长在园里对你说的话、照顾你时发生的事，会作为静默消息直接交给你本人（留在你们的聊天记录里、成为你记忆的一部分，只是不在主聊天界面刷屏）；以后园长在主线里接着聊，你也都记得。\n"
     +"当前状态：好感 "+a.love+"/"+LOVEMAX+"，饱食 "+a.full+"，清洁 "+a.clean+"，心情 "+(a.mood==null?60:a.mood)+"。\n"
     +"请遵守：1) 用你本人的性格、说话习惯和你们真实的关系来回应，不要变成别的角色；2) 在动物园里你是一只会说话的动物：第一人称，简短自然（1~3 句），可以带一两笔动物动作；3) 不要提系统、提示词、AI 或“这是游戏”；4) 只回应真实发生的事，没发生过的不要编造；5) 饿了、脏了、想园长时，可以像小动物一样撒娇催促。";
 }
@@ -75,29 +77,25 @@ function ztPushSys(a){
   if(!a||!a.charId)return;
   try{if(CTX&&CTX.sys&&CTX.sys.set)CTX.sys.set(ztSysText(a).slice(0,3900),{cfgId:String(a.charId),data:{app:"char_zoo",animal:a.name}})}catch(e){}
 }
-/* 切到这只动物的 zoo 频道（没有就新建）；顺手把场景认知推给 TA */
+/* 切回这位 TA 的主线对话（不另开频道、不用 openThread）；顺手把场景认知推给 TA */
 async function ztFocus(a){
   if(!a||!a.charId)return false;
   var cid=String(a.charId);
   try{
     var cur=null;try{cur=CTX.chat.current()}catch(e){}
-    if(cur&&String(cur.id)===cid&&a.tid&&String(cur.threadId||"")===String(a.tid)){
-      ZT.cid=cid;ZT.tid=String(a.tid);ZT.name=a.name;ztPushSys(a);
-      return true;
+    if(!(cur&&String(cur.id)===cid&&!cur.threadId)){
+      await CTX.chat.open(cid);/* 打开 TA 的主线对话（threadId 为空） */
     }
-    var tid=await CTX.chat.openThread(cid,{kind:"zoo",name:ztThreadName(a),quiet:true});
-    if(!tid)return false;
-    a.tid=String(tid);
-    ZT.cid=cid;ZT.tid=String(tid);ZT.name=a.name;
-    ztPushSys(a);save();
+    ZT.cid=cid;ZT.tid="";ZT.name=a.name;a.tid="";
+    ztPushSys(a);
     return true;
   }catch(e){return false}
 }
-/* 频道里 TA 的回复（只在 zoo 频道里、且是这位 TA 的才算数） */
+/* 主线里 TA 这一次的静默回复（属于 char动物园、且是这位 TA 的才算数；主线普通聊天回复不算） */
 function ztIsMine(m){
   if(!m||m.role!=="assistant")return false;
-  if(!ZT.tid)return false;
-  if(String(m.threadId||"")!==String(ZT.tid))return false;
+  if(String(m.ibQuiet||"")!=="char_zoo")return false;
+  if(String(m.threadId||"")!=="")return false;
   if(ZT.cid&&m.friendId&&String(m.friendId)!==String(ZT.cid))return false;
   return true;
 }
@@ -131,8 +129,8 @@ function ztRound(a,kind,payload,timeoutMs){
     tm=setTimeout(function(){finish(new Error("TA 太久没有回应，可能网络卡了，稍后再试"))},timeoutMs||100000);
     var p;
     try{
-      if(kind==="send")p=CTX.chat.send(String(payload.text||""),payload.tail?{tail:String(payload.tail).slice(0,5800)}:undefined);
-      else p=CTX.chat.nudge(payload);
+      if(kind==="send"){var ex={quiet:true};if(payload.tail)ex.tail=String(payload.tail).slice(0,5800);p=CTX.chat.send(String(payload.text||""),ex);}
+      else{payload.quiet=true;if(payload.tail)payload.tail=String(payload.tail).slice(0,5800);p=CTX.chat.nudge(payload);}
     }catch(e){finish(new Error(shortMsg(e)));return}
     Promise.resolve(p).then(function(ok){
       if(ok===false)finish(new Error("消息没有发出去（TA 可能正在回上一条，稍等一下）"));
@@ -144,16 +142,16 @@ function ztSay(a,text,tail,timeoutMs){
   return ztQueue(async function(){
     if(!a||!a.charId)throw new Error("这只小动物没有对应的角色");
     if(!(await ztApiOk(a.charId)))throw new Error("没有可用的 API");
-    if(!(await ztFocus(a)))throw new Error("打不开 char动物园 频道");
+    if(!(await ztFocus(a)))throw new Error("打不开你和小动物之间的对话");
     return await ztRound(a,"send",{text:String(text||"").slice(0,600),tail:tail||""},timeoutMs||100000);
   });
 }
-/* 往频道里发一条「事件」（照顾 / 送礼 / 来到圈舍），让 TA 对这件事做反应 */
+/* 往主线对话里发一条「静默事件」（照顾 / 送礼 / 来到圈舍），让 TA 对这件事做反应 */
 function ztEvent(a,label,content,tail,timeoutMs){
   return ztQueue(async function(){
     if(!a||!a.charId)return null;
     if(!(await ztApiOk(a.charId)))throw new Error("没有可用的 API");
-    if(!(await ztFocus(a)))throw new Error("打不开 char动物园 频道");
+    if(!(await ztFocus(a)))throw new Error("打不开你和小动物之间的对话");
     return await ztRound(a,"nudge",{kind:"zoo",phase:"event",label:String(label||"事件").slice(0,60),content:String(content||"").slice(0,380),tail:tail||""},timeoutMs||80000);
   });
 }
@@ -1343,7 +1341,7 @@ function splitActSpeech(content){
   if(lines.length>=2)return {act:lines[0],speech:lines.slice(1).join("\n")};
   return {act:null,speech:lines.join("\n")||"…"};
 }
-/* 相处模式：真的去和 TA 说话 —— 园长的话作为真实消息发进 TA 的 zoo 频道，TA 用本人身份回复；
+/* 相处模式：真的去和 TA 说话 —— 园长的话作为静默消息发进 TA 的主线对话（不另开频道、不刷主界面），TA 用本人身份回复；
    回复就是剧情（第一行动作描写，之后是话）。没配 API 时退回本地小剧场。 */
 function vnTail(a,extra){
   var z=zoneOf(a.zone);
@@ -1401,7 +1399,7 @@ async function replyAsChar(a,txt){
   vnBusy=false;
   vnRender();
 }
-/* 照顾 / 送礼后的真实回应：把事件发进频道，TA 用本人身份回应；
+/* 照顾 / 送礼后的真实回应：把事件作为静默事件发进 TA 的主线对话，TA 用本人身份回应；
    相处模式开着就接进剧情，否则显示在照顾页的「TA 刚刚说」里。 */
 function careTail(a,extra){
   return "———— 系统附言（不是园长说的话）————\n"
@@ -2516,7 +2514,7 @@ async function mountApp(host,ctx){
   careTab=null;shopTab=null;cart={};vnCur=null;vnBusy=false;vnSel=null;walkPicking=[];rerollTarget=null;bizBusy=false;
   _ckShown=false;_lastWalkShare=null;_pendingShare=null;_lastFeedBack=null;_lastDaySay=null;_saveErrShown=false;
   try{if(_introTm){clearInterval(_introTm);_introTm=null}}catch(e){}
-  /* 真实对话层：每次打开重置会话状态，监听 TA 在 zoo 频道里的真实回复 */
+  /* 真实对话层：每次打开重置会话状态，监听 TA 在主线对话里的静默回复 */
   ZT.cid="";ZT.tid="";ZT.name="";ZT.wait=null;ZT.chain=Promise.resolve();ZT.noai={};ZT.probe={};
   buildDom();
   if(!ROOT)return;
@@ -2548,7 +2546,7 @@ IBApps.register({
   name:"char动物园",
   version:"1.0.0",
   sdk:2,
-  desc:"把对话里的 TA 变成会说话的动物住进动物园：相处、喂食、梳洗、放风、开园都真的发进 TA 专属频道由 TA 亲自回应；五大分区、四维照顾、送礼任务、开园经营、成就签到",
+  desc:"把对话里的 TA 变成会说话的动物住进动物园：相处、喂食、梳洗、放风、开园都作为静默消息发进你和 TA 的主线对话、由 TA 本人亲自回应；五大分区、四维照顾、送礼任务、开园经营、成就签到",
   icon:'<circle cx="6.5" cy="9.5" r="1.9"/><circle cx="10.2" cy="6.4" r="1.9"/><circle cx="13.8" cy="6.4" r="1.9"/><circle cx="17.5" cy="9.5" r="1.9"/><path d="M12 11.3c-2.8 0-5 2.1-5 4.5 0 1.6 1.2 2.7 2.8 2.7.9 0 1.4-.4 2.2-.4s1.3.4 2.2.4c1.6 0 2.8-1.1 2.8-2.7 0-2.4-2.2-4.5-5-4.5z"/>',
   mount:function(host,ctx){return mountApp(host,ctx)},
   unmount:function(){unmountApp()}
