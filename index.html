@@ -2021,6 +2021,9 @@ body.ib-reduce .avatar-shake,body.ib-reduce #cv-msgs .m-avaslot .m-ava.avatar-sh
 #sheet-ibnudge .nudge-in{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);color:var(--tx);font-family:inherit;font-size:.88rem;outline:none}
 #sheet-ibnudge .nudge-go{flex:none;padding:10px 16px;border:1px solid var(--acc);border-radius:12px;background:rgba(var(--b1,114,168,216),.14);color:var(--acc);font-family:inherit;font-size:.84rem;cursor:pointer}
 #sheet-ibnudge .nudge-lab{flex:none;width:56px;font-size:.76rem;color:var(--tx3)}
+#sheet-ibnudge .nudge-ro{color:var(--tx3);background:transparent;border-style:dashed;cursor:default}
+#sheet-ibnudge .nudge-ro:focus{outline:none;border-color:var(--line)}
+#sheet-ibnudge .nudge-hint{flex:none;font-size:.68rem;color:var(--tx3);opacity:.8}
 #sheet-ibnudge .nudge-try{width:100%;padding:10px 16px;border:1px dashed var(--line);border-radius:12px;background:transparent;color:var(--tx2);font-family:inherit;font-size:.8rem;cursor:pointer;margin:0 4px 12px}
 #sheet-ibnudge .nudge-try:active{background:var(--soft)}
 #cv-msgs .system-nudge-bubble[data-by="ai"] .system-nudge-text{background:rgba(var(--b1,114,168,216),.1)}
@@ -52670,19 +52673,38 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </script>
 
 <script id="ib-avatar-nudge">
-/* 拍一拍：工具库 useDoubleTap + 聊天气泡双方头像双击抖动 / 触感震动 / 居中系统提示
-   沿用外挂样式层做法：不动上游 buildMsgEl / renderAiBody / drawConv 的源码，
-   只在末尾追加工具库与 #cv-msgs 事件委托，drawConv 包一层让系统提示重画后还在。 */
+/* 拍一拍：动作指令(payload)驱动 —— 事件钩子下发 → 前端接收 → 播放抖动/震动/系统提示
+   架构（零改上游结构，只在末尾追加外挂层）：
+     [触发源] 角色发消息(saveAi) / 系统轮询(IBActions.poll) / 兼容旧标记
+       → IBActions.hook 检测到特定状态（回复里含动作指令）
+       → IBActions.emit(payload) 下发一条包含动作指令的 payload
+       → window 'ib:action' 事件 → IBNudge.dispatch 接收
+       → 头像抖动 + 15ms 震动 + 居中系统提示
+     [配置] 角色用 type:'config' 指令调用 IBNudge.writeConfig / IBNudgeConfig 写自己的配置字段；
+            用户这边只能改「我拍 TA」的后缀（ib_nudge_suffix），改不了 TA 的后缀。 */
 (function(){
   'use strict';
-  var KEY='ib_nudge_items',SKEY='ib_nudge_suffix',AKEY='ib_nudge_ai_suffix',FKEY='ib_nudge_feed',CAP=40;
-  /* 角色主动拍一拍的正文标记：只认带方括号/书名号的完整标记，不误伤聊天里「拍一拍」三个字 */
+  var KEY='ib_nudge_items',
+      SKEY='ib_nudge_suffix',      /* 用户侧：我拍 TA 的后缀，只有用户能改 */
+      CKEY='ib_nudge_ai_config',   /* 角色侧：角色可写的配置字段 {nudgeSuffix,ver,ts} */
+      QKEY='ib_nudge_outbox',      /* 待下发动作指令队列，供系统轮询消费 */
+      FKEY='ib_nudge_feed',CAP=40;
+  /* 结构化动作指令：一行 JSON，前后用方括号包住，落库前剥离、绝不当文字显示 */
+  var ACT=/\[IB_ACTION\]([\s\S]*?)\[\/IB_ACTION\]/;
+  var ACT_G=/\[IB_ACTION\]([\s\S]*?)\[\/IB_ACTION\]/g;
+  /* 兼容上一版的纯标记：归一成 {"type":"nudge"} payload，不再由前端硬编码触发 */
   var MARK_ONE=/\[\[拍一拍\]\]|\[拍一拍\]|【拍一拍】|\[拍了拍\]|【拍了拍】/;
   var MARK_ANY=/\[\[拍一拍\]\]|\[拍一拍\]|【拍一拍】|\[拍了拍\]|【拍了拍】/g;
-  var NOTE='\n\n【拍一拍】你可以主动拍一拍对方：想拍的时候，在回复正文里单独写一行 [拍一拍]（方括号里的三个字原样照写，不要解释、不要包进代码块、不要变形）；这一行会被界面收成一条居中的系统提示，对方会看到「你拍了拍 TA」并感到头像轻轻一震，标记本身不会作为文字显示。只在打招呼、逗一下、撒娇、回拍对方这类合适的时候偶尔用一次，每条回复最多一次，别每轮都用；正常该怎么回还怎么回，正文照写。';
+  var NOTE='\n\n【拍一拍 · 动作指令】拍不拍、什么时候拍、拍哪里，都由你自己决定：\n'
+    +'想拍对方时，在回复正文里单独写一行：\n[IB_ACTION]{"type":"nudge"}[/IB_ACTION]\n'
+    +'想给自己换个拍的后缀（也就是写你自己的配置字段）时写：\n[IB_ACTION]{"type":"config","nudgeSuffix":"的肩膀"}[/IB_ACTION]\n'
+    +'拍的时候也可以当场指定后缀：[IB_ACTION]{"type":"nudge","suffix":"的头"}[/IB_ACTION]\n'
+    +'这些是给界面的动作指令，等价于调用了一次接口；指令会被剥离，不会作为文字显示，\n'
+    +'界面收到后会播放头像抖动和轻震动，并插入一条居中的系统提示。\n'
+    +'不要解释指令、不要包进代码块、不要变形；每条回复最多一条，只在打招呼、逗一下、撒娇、回拍这类合适的时候偶尔用；正常该怎么回还怎么回，正文照写。';
   var box=document.getElementById('cv-msgs');if(!box)return;
 
-  /* ===== 2. 工具库：useDoubleTap（双击检测 Hook 的原生等价实现） ===== */
+  /* ===== 工具库：useDoubleTap（双击检测 Hook 的原生等价实现） ===== */
   var IBUtil=window.IBUtil=window.IBUtil||{};
   IBUtil.useDoubleTap=function(callback,delay){
     var lastTapTime=0;delay=delay||300;
@@ -52695,12 +52717,38 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   IBUtil.vibrate=function(ms){try{if(navigator.vibrate)navigator.vibrate(ms)}catch(e){}};
   window.useDoubleTap=IBUtil.useDoubleTap;
 
-  /* ===== 本机存取：系统提示与自定义后缀 ===== */
+  /* ===== 本机存取：系统提示 / 用户后缀 / 角色配置 ===== */
   function read(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v}catch(e){return d}}
   function write(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-  /* 两套后缀：me＝我拍 TA；ai＝TA 拍我。SKEY 沿用旧键，老数据不丢 */
-  function suffix(by){return String(read(by==='ai'?AKEY:SKEY,'')||'').slice(0,40)}
-  function setSuffix(v,by){write(by==='ai'?AKEY:SKEY,String(v||'').slice(0,40))}
+  /* 我拍 TA 的后缀：只有用户能改（沿用旧键，老数据不丢） */
+  function suffix(){return String(read(SKEY,'')||'').slice(0,40)}
+  function setSuffix(v){write(SKEY,String(v||'').slice(0,40))}
+  /* 角色自己可写的配置字段：角色通过 config 动作指令「调用接口」更新 */
+  function aiConfig(){
+    var c=read(CKEY,null);
+    if(!c||typeof c!=='object'||Array.isArray(c)){
+      c={};
+      /* 一次性迁移：上一版由用户代填的「TA 拍我」后缀，作为角色配置的初始值；
+         之后这个字段只归角色自己写，用户侧不再有入口 */
+      var legacy=String(read('ib_nudge_ai_suffix','')||'').slice(0,40);
+      if(legacy){c.nudgeSuffix=legacy;c.ver=1;c.ts=Date.now();write(CKEY,c)}
+    }
+    return {nudgeSuffix:String(c.nudgeSuffix||'').slice(0,40),ver:c.ver||0,ts:c.ts||0};
+  }
+  function aiSuffix(){return aiConfig().nudgeSuffix}
+  function writeConfig(patch,meta){
+    var c=aiConfig(),old=c.nudgeSuffix;
+    if(patch&&typeof patch==='object'){
+      var v=(patch.nudgeSuffix!=null)?patch.nudgeSuffix:patch.suffix;
+      if(typeof v==='string')c.nudgeSuffix=String(v).slice(0,40);
+    }
+    c.ver=(c.ver||0)+1;c.ts=Date.now();c.by=(meta&&meta.by)||'ai';
+    write(CKEY,c);
+    if(old!==c.nudgeSuffix)try{toast('TA 更新了拍一拍后缀：'+(c.nudgeSuffix||'（无）'))}catch(e){}
+    return c;
+  }
+  /* 对外配置接口：不传参＝读，传对象＝写（相当于角色调用一次配置更新接口） */
+  window.IBNudgeConfig=function(p){return (p&&typeof p==='object')?writeConfig(p,{by:'api'}):aiConfig()};
   function items(){var a=read(KEY,[]);return Array.isArray(a)?a:[]}
   function saveItems(a){write(KEY,a.slice(-CAP))}
   /* 事件回传队列：我拍了 TA 之后，下一轮把这件事（连后缀）带给 TA 看 */
@@ -52719,6 +52767,62 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     else a.forEach(function(f){if(f&&f.key===key&&f.done)f.done=0});
     saveFeeds(a);
   }
+
+  /* ===== 主动触发的事件钩子 + 动作指令(payload)下发 / 接收 =====
+     触发源只负责「检测状态并下发 payload」，表现层一律等前端接收到事件后再播放。 */
+  var IBActions=window.IBActions=window.IBActions||{},ACT_EVENT='ib:action',_seq=0,_seen={};
+  function emit(payload,src){
+    if(!payload||typeof payload!=='object')return null;
+    payload=Object.assign({type:'nudge'},payload);
+    if(payload.type!=='nudge'&&payload.type!=='config')return null;
+    payload.id=payload.id||('a'+Date.now()+'-'+(++_seq));
+    payload.src=payload.src||src||'';
+    payload.ts=payload.ts||Date.now();
+    /* 下发 = 广播动作指令事件；前端接收器 IBNudge.dispatch 负责后续表现 */
+    try{window.dispatchEvent(new CustomEvent(ACT_EVENT,{detail:payload}))}catch(e){}
+    return payload;
+  }
+  IBActions.emit=emit;IBActions.EVENT=ACT_EVENT;
+  function outbox(){var a=read(QKEY,[]);return Array.isArray(a)?a:[]}
+  function saveOutbox(a){write(QKEY,a.slice(-40))}
+  /* 动作指令入队：给「这边下发」留一条通道，由系统轮询消费 */
+  IBActions.queue=function(p,src){
+    var a=outbox();a.push(Object.assign({id:'a'+Date.now()+'-'+(++_seq),src:src||'poll'},p||{}));
+    saveOutbox(a);return a.length;
+  };
+  /* 系统轮询：检测到待下发队列非空 → 逐条下发 payload */
+  IBActions.poll=function(){
+    var a=outbox();if(!a.length)return 0;saveOutbox([]);
+    a.forEach(function(p){try{emit(p,p.src||'poll')}catch(e){}});
+    return a.length;
+  };
+  /* 主动触发的事件钩子：角色发消息 / 系统轮询 / 流式兜底时调用。
+     检测到的「特定状态」＝ 文本里含动作指令（或兼容旧标记）→ 归一成 payload 下发 */
+  IBActions.hook=function(source,text,meta){
+    var s=String(text||''),found=[];
+    s.replace(ACT_G,function(_,raw){
+      try{var p=JSON.parse(String(raw).trim());if(p&&typeof p==='object'&&!Array.isArray(p))found.push(p)}catch(e){}
+      return '';
+    });
+    if(MARK_ONE.test(s.replace(ACT_G,'')))found.push({type:'nudge'});/* 旧标记归一 */
+    if(!found.length)return found;
+    meta=meta||{};var out=[];
+    found.forEach(function(p){
+      var q=Object.assign({},p,{src:source||'message',by:'ai'});
+      if(meta.id)q.srcId=meta.id;      /* 消息 id：系统提示锚点 + 幂等键 */
+      if(meta.key)q.key=meta.key;
+      if(meta.name)q.name=meta.name;
+      /* 「这边下发」：入队 → 系统轮询消费 → emit 广播 payload 给前端 */
+      IBActions.queue(q,source||'message');
+      out.push(q);
+    });
+    try{IBActions.poll()}catch(e){}
+    return out;
+  };
+  /* 系统轮询定时器（模拟后端动作指令下发）；页面回到前台立刻补一轮 */
+  try{setInterval(function(){try{IBActions.poll()}catch(e){}},4000)}catch(e){}
+  try{document.addEventListener('visibilitychange',function(){if(!document.hidden)try{IBActions.poll()}catch(e){}})}catch(e){}
+
   function convKey(){try{if(typeof _activeCfg!=='undefined'&&_activeCfg&&typeof _convKey==='function')return _convKey(_activeCfg)}catch(e){}return ''}
   function anchor(){try{if(typeof _msgs!=='undefined'&&_msgs&&_msgs.length){for(var i=_msgs.length-1;i>=0;i--)if(_msgs[i]&&_msgs[i].id)return String(_msgs[i].id)}}catch(e){}return ''}
   function who(row){
@@ -52731,13 +52835,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
   function aiName(cfg){try{if(cfg&&typeof cfgName==='function')return cfgName(cfg)||'TA'}catch(e){}try{if(typeof _activeCfg!=='undefined'&&_activeCfg&&typeof cfgName==='function')return cfgName(_activeCfg)||'TA'}catch(e){}return 'TA'}
   function textMe(name,suf){return '你拍了拍'+(name==='自己'?'自己':'「'+name+'」')+String(suf||'').trim()}
-  function textAi(name,suf){return '「'+name+'」拍了拍你'+String(suf||'').trim()}
+  function textAi(name,suf,custom){return String(custom||'')||('「'+name+'」拍了拍你'+String(suf||'').trim())}
 
   /* ===== 3. 聊天流里的居中系统提示 ===== */
   function bubble(it){
     var d=document.createElement('div');d.className='system-nudge-bubble';d.dataset.nudge=it.id;d.dataset.after=it.after||'';d.dataset.by=it.by||'me';
     var s=document.createElement('span');s.className='system-nudge-text';s.textContent=it.text;
-    s.title='点这里填写拍一拍后缀';d.appendChild(s);return d;
+    s.title='点这里填写「我拍 TA」的后缀';d.appendChild(s);return d;
   }
   function anchorRow(id){
     if(!id)return null;
@@ -52782,7 +52886,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }catch(e){}
   setTimeout(function(){try{scanMarks();restore()}catch(e){}},1200);
 
-  /* ===== 让 TA 知道后缀、也学会主动拍：聊天请求里补协议与「刚被拍」事件回传 ===== */
+  /* ===== 让 TA 学会自己下发动作指令、自己写配置：聊天请求里补协议与「刚被拍」事件回传 ===== */
   function feedInto(hist,lines){
     if(!Array.isArray(hist)||!hist.length||!lines.length)return false;
     for(var i=hist.length-1;i>=0;i--)if(hist[i]&&hist[i].role==='user'){
@@ -52797,8 +52901,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       var _wCA=function(cfg,hist,sys,onDelta,signal,pa){
         var a=Array.prototype.slice.call(arguments),key='';
         try{key=(pa&&pa._cxk)?String(pa._cxk):((typeof _keyOf==='function'&&cfg)?_keyOf(cfg.id,''):convKey())}catch(e){key=convKey()}
-        var note=NOTE+'\n（TA 在界面上填的拍一拍后缀：TA 拍你时显示「'+String(suffix('me')||'').trim()+'」，你拍 TA 时显示「'+String(suffix('ai')||'').trim()+'」；留空就是没有后缀。知道就好，不用主动提起。）';
-        if(String(a[2]||'').indexOf('【拍一拍】')<0)a[2]=String(a[2]||'')+note;
+        /* 每轮把「角色自己当前的配置字段」和「用户填的后缀」都告诉 TA；
+           只有 TA 能通过 config 指令改前者，后者是用户侧字段，TA 改不了 */
+        var note=NOTE+'\n（你当前自己设置的拍一拍后缀是「'+String(aiSuffix()||'').trim()+'」；留空就是没有后缀。'
+          +'对方拍你时用的后缀是「'+String(suffix()||'').trim()+'」，那是对方在界面上填的字段，你无法修改，知道就好，不用主动提起。）';
+        if(String(a[2]||'').indexOf('【拍一拍 · 动作指令】')<0)a[2]=String(a[2]||'')+note;
         var fed=takeFeed(key);
         feedInto(a[1],fed.map(function(f){return String(f.text||'')}));
         return Promise.resolve(_origCA.apply(this,a)).then(function(r){if(fed.length)ackFeed(key,true);return r},function(e){if(fed.length)ackFeed(key,false);throw e});
@@ -52806,17 +52913,21 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       _wCA._ibNudge=1;window.callAIC=_wCA;
     }
   }catch(e){}
-  /* 标记在落库前就摘掉：不进历史、不进摘要、不进引用；随后转成系统提示 */
+  /* 角色发消息 = 主动触发事件钩子的一个入口：
+     落库前把动作指令从正文里摘干净（不进历史 / 摘要 / 引用），
+     落库后调用 IBActions.hook 检测状态并「下发一条包含动作指令的 payload」，
+     表现层等前端收到 ib:action 事件后再播放抖动与震动。 */
   try{
     var _origSA=window.saveAi;
     if(typeof _origSA==='function'&&!_origSA._ibNudge){
       var _wSA=function(){
-        var a=Array.prototype.slice.call(arguments),cfg=a[0],ctx=a[4],hit=MARK_ONE.test(String(a[1]||''));
-        if(hit)a[1]=String(a[1]||'').replace(MARK_ANY,'').replace(/\n{3,}/g,'\n\n').replace(/^\n+|\n+$/g,'');
+        var a=Array.prototype.slice.call(arguments),cfg=a[0],ctx=a[4],raw=String(a[1]||'');
+        var has=ACT.test(raw)||MARK_ONE.test(raw);
+        if(has)a[1]=raw.replace(ACT_G,'').replace(MARK_ANY,'').replace(/\n{3,}/g,'\n\n').replace(/^\n+|\n+$/g,'');
         return Promise.resolve(_origSA.apply(this,a)).then(function(am){
-          if(hit&&am&&am.id){
-            var key='';try{key=(typeof _keyOf==='function')?_keyOf(cfg.id,String((ctx&&ctx.myThread&&ctx.myThread.id)||am.threadId||'')):convKey()}catch(e){key=convKey()}
-            aiNudge({id:am.id,after:am.id,key:key,name:aiName(cfg)});
+          if(has){
+            var key='';try{key=(typeof _keyOf==='function')?_keyOf(cfg.id,String((ctx&&ctx.myThread&&ctx.myThread.id)||(am&&am.threadId)||'')):convKey()}catch(e){key=convKey()}
+            IBActions.hook('message',raw,{id:(am&&am.id)||'',key:key,name:aiName(cfg)});
           }
           return am;
         });
@@ -52826,37 +52937,54 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }catch(e){}
 
   function tail(){try{box.scrollTop=box.scrollHeight}catch(e){}try{if(typeof pinBottom==='function')pinBottom()}catch(e){}}
+  /* ===== 我拍 TA（用户侧）：双击头像 → 抖动 + 震动 + 提示，并把事件回传给 TA ===== */
   function nudge(row){
-    var suf=suffix('me'),name=who(row),key=convKey();
+    var suf=suffix(),name=who(row),key=convKey();
     var it={id:'n'+Date.now()+Math.random().toString(36).slice(2,6),by:'me',key:key,after:anchor(),
       text:textMe(name,suf),name:name,suf:suf,ts:Date.now()};
     var a=items();a.push(it);saveItems(a);
     mount(it);tail();
-    /* 让 TA 看见：下一轮把「被拍了、后缀是什么」回传进上下文 */
-    pushFeed(key,'对方刚刚双击了你的头像拍了拍你：对方拍了拍你'+String(suf||'').trim()+'（当前拍一拍后缀是「'+String(suf||'').trim()+'」，由对方在界面上填写）。这是界面上的一条系统提示，不是对方打出来的文字；顺着这个动作自然回应就好，想回拍就按【拍一拍】的写法输出标记，别把这句话逐字复述。');
+    /* 让 TA 看见：下一轮把「被拍了、后缀是什么」回传进上下文，
+       TA 自己决定要不要用 nudge 指令回拍、要不要用 config 指令改自己的后缀 */
+    pushFeed(key,'对方刚刚双击了你的头像拍了拍你：对方拍了拍你'+String(suf||'').trim()+'（当前对方使用的拍一拍后缀是「'+String(suf||'').trim()+'」，由对方在界面上填写，你改不了）。这是界面上的一条系统提示，不是对方打出来的文字；想回拍就按【拍一拍 · 动作指令】下发 nudge 指令，想换自己的后缀就下发 config 指令，别把这句话逐字复述。');
   }
-  /* ===== 角色主动拍我：TA 的回复里写了 [拍一拍] 标记就转成系统提示 ===== */
+  /* ===== 前端接收器：收到 ib:action 事件（payload）才播放表现层 ===== */
   function shakeUser(){
     var us=box.querySelectorAll('.mrow.user .m-avaslot .m-ava'),av=us[us.length-1];if(!av)return;
     av.classList.add('avatar');av.classList.remove('avatar-shake');void av.offsetWidth;av.classList.add('avatar-shake');
     setTimeout(function(){av.classList.remove('avatar-shake')},460);
   }
+  function dispatch(ev){
+    var p=(ev&&ev.detail)?ev.detail:ev;
+    if(!p||typeof p!=='object')return null;
+    /* 幂等：同一条指令可能被 saveAi / DOM 兜底 / 轮询重复下发；
+       有消息 id 时按「消息 + 指令类型」去重，无锚点预览按 payload id 去重 */
+    var k=p.srcId?(p.srcId+':'+(p.type||'')):(p.id||'');
+    if(k){if(_seen[k])return null;_seen[k]=1;if(Object.keys(_seen).length>300)_seen={}}
+    if(p.type==='config')return writeConfig(p.config||p,{by:p.by||'ai'});
+    if(p.type!=='nudge')return null;
+    var suf=(p.suffix!=null)?String(p.suffix).slice(0,40):((p.config&&p.config.nudgeSuffix!=null)?String(p.config.nudgeSuffix).slice(0,40):aiSuffix());
+    return aiNudge({id:p.srcId||'',after:p.srcId||p.src||anchor(),key:p.key||convKey(),
+      name:p.name||aiName(),suf:suf,text:p.text||''});
+  }
+  window.addEventListener(ACT_EVENT,dispatch);
+  /* 角色主动拍我：只由 dispatch 调用（即前端收到动作指令 payload 之后） */
   function aiNudge(o){
     o=o||{};var src=o.id||'';
     if(src){var a=items();for(var i=0;i<a.length;i++)if(a[i].by==='ai'&&a[i].src===src)return null}
-    var name=o.name||aiName(),suf=(o.suf!=null)?o.suf:suffix('ai'),key=o.key||convKey();
+    var name=o.name||aiName(),suf=(o.suf!=null)?o.suf:aiSuffix(),key=o.key||convKey();
     var it={id:'n'+Date.now()+Math.random().toString(36).slice(2,6),by:'ai',key:key,
-      after:o.after||src||anchor(),src:src,text:textAi(name,suf),name:name,suf:suf,ts:Date.now()};
+      after:o.after||src||anchor(),src:src,text:textAi(name,suf,o.text),name:name,suf:suf,ts:Date.now()};
     var b=items();b.push(it);saveItems(b);
     mount(it);
     if(key===convKey()){shakeUser();IBUtil.vibrate(15);tail()}
     return it;
   }
-  /* 从文本节点里摘掉标记，保住 <p>/<li> 结构（用于流式 / 旧数据兜底） */
+  /* 从文本节点里摘掉指令 / 旧标记，保住 <p>/<li> 结构（流式 / 旧数据兜底） */
   function stripText(el){
     var w=document.createTreeWalker(el,4/*NodeFilter.SHOW_TEXT*/,null,false),ns=[],n;
-    while(n=w.nextNode())if(MARK_ONE.test(n.nodeValue))ns.push(n);
-    ns.forEach(function(x){x.nodeValue=x.nodeValue.replace(MARK_ANY,'')});
+    while(n=w.nextNode())if(ACT.test(n.nodeValue)||MARK_ONE.test(n.nodeValue))ns.push(n);
+    ns.forEach(function(x){x.nodeValue=x.nodeValue.replace(ACT_G,'').replace(MARK_ANY,'')});
     if(ns.length){var ps=el.querySelectorAll('p,li,blockquote');
       for(var i=ps.length-1;i>=0;i--)if(!String(ps[i].textContent||'').trim()&&!ps[i].querySelector('*'))ps[i].remove()}
   }
@@ -52866,51 +52994,48 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     try{
       var list=box.querySelectorAll('.mrow .m[data-id] .m-text');
       for(var i=0;i<list.length;i++){
-        var el=list[i];if(!MARK_ONE.test(String(el.textContent||'')))continue;
+        var el=list[i],s=String(el.textContent||'');
+        if(!ACT.test(s)&&!MARK_ONE.test(s))continue;
         var row=el.closest('.mrow');if(row&&row.classList.contains('user'))continue;
         var bub=row?row.querySelector('.m[data-id]'):null,mid=bub?bub.dataset.id:'';
         stripText(el);
-        aiNudge({id:mid,after:mid});
+        /* 流式兜底也是一条主动触发钩子：检测到指令 → 下发 payload → 前端接收播放 */
+        IBActions.hook('dom',s,{id:mid,key:convKey(),name:aiName()});
       }
     }catch(e){}finally{_scanning=false}
   }
 
-  /* ===== 后缀填写：点系统提示即开，两套后缀各自可改 ===== */
-  function editor(which){
+  /* ===== 后缀填写：这里只改「我拍 TA」；「TA 拍我」由 TA 自己写配置字段 ===== */
+  function editor(){
     var sh=document.getElementById('sheet-ibnudge');
     if(!sh){
       sh=document.createElement('div');sh.className='sheet';sh.id='sheet-ibnudge';
       sh.innerHTML='<h3>拍一拍后缀</h3>'
         +'<div class="nudge-row"><span class="nudge-lab">我拍 TA</span><input class="nudge-in" id="ib-nudge-in" type="text" maxlength="40" placeholder="例如：的头（留空＝不显示）"><button class="nudge-go" id="ib-nudge-go" type="button">保存</button></div>'
-        +'<div class="nudge-row"><span class="nudge-lab">TA 拍我</span><input class="nudge-in" id="ib-nudge-ai-in" type="text" maxlength="40" placeholder="例如：的肩膀（留空＝不显示）"><button class="nudge-go" id="ib-nudge-ai-go" type="button">保存</button></div>'
+        +'<div class="nudge-row"><span class="nudge-lab">TA 拍我</span><input class="nudge-in nudge-ro" id="ib-nudge-ai-in" type="text" readonly placeholder="由 TA 自己设置"><span class="nudge-hint">TA 自定</span></div>'
         +'<button class="nudge-try" id="ib-nudge-try" type="button">让 TA 拍我一下（试试效果）</button>'
-        +'<div class="nudge-tip">双击聊天里任意一方的头像即可拍一拍；TA 也能在回复里主动拍你。拍完的那一下会连后缀一起告诉 TA，TA 可以顺势回拍。点「拍了拍」提示能随时回来改后缀。</div>';
+        +'<div class="nudge-tip">这里只能改「我拍 TA」的后缀；「TA 拍我」的后缀是 TA 自己的配置字段，由 TA 通过动作指令更新，你改不了。双击聊天里任意一方的头像即可拍一拍；点「拍了拍」提示能随时回来改。</div>';
       document.body.appendChild(sh);
       document.getElementById('ib-nudge-go').addEventListener('click',function(){
-        setSuffix(document.getElementById('ib-nudge-in').value||'','me');
+        setSuffix(document.getElementById('ib-nudge-in').value||'');
         try{closeSheets()}catch(e){}
         try{toast('我拍 TA 的后缀已保存')}catch(e){}
       });
-      document.getElementById('ib-nudge-ai-go').addEventListener('click',function(){
-        setSuffix(document.getElementById('ib-nudge-ai-in').value||'','ai');
-        try{closeSheets()}catch(e){}
-        try{toast('TA 拍我的后缀已保存')}catch(e){}
-      });
       document.getElementById('ib-nudge-try').addEventListener('click',function(){
         try{closeSheets()}catch(e){}
-        aiNudge({after:anchor()});
-        try{toast('TA 拍了拍你')}catch(e){}
+        /* 走同一条动作指令链路：下发 payload → 前端接收 → 抖动 + 震动 + 提示 */
+        IBActions.emit({type:'nudge',key:convKey(),name:aiName()},'preview');
       });
     }
-    document.getElementById('ib-nudge-in').value=suffix('me');
-    document.getElementById('ib-nudge-ai-in').value=suffix('ai');
+    document.getElementById('ib-nudge-in').value=suffix();
+    document.getElementById('ib-nudge-ai-in').value=aiSuffix();
     try{openSheet('sheet-ibnudge')}catch(e){sh.classList.add('open');var sc=document.getElementById('sheet-scrim');if(sc)sc.classList.add('show')}
-    var f=document.getElementById(which==='ai'?'ib-nudge-ai-in':'ib-nudge-in');
+    var f=document.getElementById('ib-nudge-in');
     setTimeout(function(){try{f.focus()}catch(e){}},120);
   }
   box.addEventListener('click',function(e){
     var b=e.target&&e.target.closest?e.target.closest('.system-nudge-bubble'):null;
-    if(b){e.stopPropagation();editor(b.dataset.by)}
+    if(b){e.stopPropagation();editor()}
   });
 
   /* ===== 聊天气泡组件：双方头像升级为带双击抖动 + 触感震动的交互 ===== */
@@ -52940,9 +53065,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     if(!av._ibNudgeTap)av._ibNudgeTap=IBUtil.useDoubleTap(function(){fire(av)},300);
     av._ibNudgeTap(e);
   });
-  /* 对外留一个调试/复用口 */
-  window.IBNudge={fire:fire,nudge:nudge,aiNudge:aiNudge,scanMarks:scanMarks,editor:editor,
-    suffix:suffix,setSuffix:setSuffix,items:items,restore:restore,feeds:feeds,useDoubleTap:IBUtil.useDoubleTap};
+  /* 对外留调试 / 复用口：dispatch 是前端接收器，actions 是事件钩子与动作指令下发层 */
+  window.IBNudge={dispatch:dispatch,fire:fire,nudge:nudge,aiNudge:aiNudge,scanMarks:scanMarks,
+    editor:editor,suffix:suffix,setSuffix:setSuffix,aiSuffix:aiSuffix,aiConfig:aiConfig,
+    writeConfig:writeConfig,items:items,restore:restore,feeds:feeds,
+    useDoubleTap:IBUtil.useDoubleTap,actions:IBActions};
 })();
 </script>
 <script id="ib-swipe-back">
