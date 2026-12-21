@@ -1,0 +1,11 @@
+name = "ib"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# 用 wrangler 部署（可选，和 deploy.mjs 二选一）：
+#   npx wrangler login
+#   npx wrangler deploy
+# 部署后地址： https://ib.<你的子域>.workers.dev/?u=
+# 国内直连 workers.dev 通常不通，请再绑自定义域名（Cloudflare 控制台 → Workers → ib → Settings → Domains & Routes →
+# Add → Custom Domain，例如 music.381247.xyz；前提是该域名已托管在 Cloudflare）。

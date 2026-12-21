@@ -1,0 +1,12 @@
+{
+  "name": "ib-relay",
+  "version": "4.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Internal Beyond 跨域中转（CORS 代理）：Cloudflare Worker / 自建 Node 服务共用同一份核心",
+  "scripts": {
+    "start": "node server.mjs",
+    "deploy": "node deploy.mjs",
+    "test": "node test/local-e2e.mjs"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "ib-listen",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Internal Beyond (IB) 听歌站：同一端口同时托管 IB 静态页面与同域跨域中转 /ib-relay?u=",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

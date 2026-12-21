@@ -4247,15 +4247,15 @@ window._ibSplashRun();
   </div>
   <div class="dw-orn" aria-hidden="true"><i></i><span><svg class="dw-gem" viewBox="-10 -10 20 20"><path d="M0-10L3.5-3.5L10 0L3.5 3.5L0 10L-3.5 3.5L-10 0L-3.5-3.5Z" fill="currentColor"/><path d="M0 0L-3.5-3.5L0-10ZM0 0L-10 0L-3.5-3.5Z" fill="#fff" fill-opacity=".58"/><path d="M0 0L0-10L3.5-3.5Z" fill="#fff" fill-opacity=".24"/><path d="M0 0L10 0L3.5 3.5ZM0 0L3.5 3.5L0 10Z" fill="#0b1a38" fill-opacity=".36"/><path d="M0 0L0 10L-3.5 3.5Z" fill="#0b1a38" fill-opacity=".15"/></svg></span><i></i></div>
   <div class="dw-list">
-    <div class="dw-hall">
+    <div class="dw-hall" hidden>
       <div class="dw-hall-t">我们家 <span>· 门厅</span></div>
       <div class="dw-room on" data-room="living"><span class="dr-ico"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/></svg></span><span class="dr-tx"><b>客厅</b><i>沙发 · 窗 · 相框墙</i></span><span class="dr-go">›</span></div>
       <div class="dw-room" data-room="porch"><span class="dr-ico"><svg viewBox="0 0 24 24"><path d="M5 21V4h11v17"/><path d="M3 21h18"/><circle cx="13" cy="13" r="1"/></svg></span><span class="dr-tx"><b>玄关</b><i>入户门 · 鞋柜 · 挂衣钩</i></span><span class="dr-go">›</span></div>
       <div class="dw-room" data-room="ourroom"><span class="dr-ico"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4.6-7 9-7 9z"/></svg></span><span class="dr-tx"><b>我们的房间</b><i>只属于你俩的对话</i></span><span class="dr-go">›</span></div>
       <div class="dw-hall-note" id="dw-hall-note">门牌亮起＝你正待的房间</div>
     </div>
-    <button type="button" class="dw-cab" id="dw-cab"><span>收纳柜 · 所有功能</span><span class="dw-cab-x">展开 ›</span></button>
-    <div class="dw-cabbox" id="dw-cabbox" hidden>
+    <button type="button" class="dw-cab" id="dw-cab"><span>我们家 · 门厅</span><span class="dw-cab-x">展开 ›</span></button>
+    <div class="dw-cabbox" id="dw-cabbox">
     <div class="dw-item active" data-page="profile" style="--dh:212"><span class="dw-med"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></span><span class="dw-en">Home</span><span class="dw-cn">主页</span></div>
     <div class="dw-item" data-page="guide" style="--dh:212"><span class="dw-med"><svg viewBox="0 0 24 24"><path d="M5 4.5h11a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2z"/><path d="M18 19.5H7.5a2.5 2.5 0 0 0 0 5H18"/></svg></span><span class="dw-en">Guide</span><span class="dw-cn">说明书</span></div>
     <div class="dw-item" data-page="blog" style="--dh:212"><span class="dw-med"><svg viewBox="0 0 24 24"><path d="M6 3.5h9L19 8v12.5H6z"/><path d="M14 3.5V8h5M9 12h7M9 16h5"/></svg></span><span class="dw-en">Blog</span><span class="dw-cn">日志</span></div>
@@ -4267,7 +4267,7 @@ window._ibSplashRun();
     <div class="dw-item" data-page="api" style="--dh:212"><span class="dw-med"><svg viewBox="0 0 24 24"><path d="M9 3.2v4.3M15 3.2v4.3"/><path d="M6.8 7.5h10.4v2.6a5.2 5.2 0 0 1-10.4 0z"/><path d="M12 15.4v2.4a2.7 2.7 0 0 1-2.7 2.7H7.4"/></svg></span><span class="dw-en">API</span><span class="dw-cn">模型配置</span></div>
     <div class="dw-item" data-page="diy" style="--dh:212"><span class="dw-med"><svg viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0-5.4 5L4 16.6V20h3.4l5.1-5.1a4 4 0 0 0 5-5.4l-2.6 2.6-2.4-2.4z"/></svg></span><span class="dw-en">Plugins</span><span class="dw-cn">扩展服务</span></div>
     </div>
-    <button type="button" class="dw-deskbtn" id="dw-deskbtn">看桌面（原来的图标网格）</button>
+    <button type="button" class="dw-deskbtn" id="dw-deskbtn">回家（玄关与客厅）</button>
   </div>
   <div class="dw-foot">
     <button class="dw-foot-btn" id="dw-databtn"><span class="dwf-ico"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.4" rx="7" ry="2.5"/><path d="M5 5.4v6.3c0 1.38 3.13 2.5 7 2.5s7-1.12 7-2.5V5.4"/><path d="M5 11.7v6.3c0 1.38 3.13 2.5 7 2.5s7-1.12 7-2.5v-6.3"/></svg></span><span class="dwf-tx"><span class="dwf-en">Data</span><span class="dwf-cn">Backup</span></span></button>
@@ -34454,6 +34454,7 @@ function backStep(){try{
     if(hit){hit.click()}else{document.body.classList.remove('on-sub')}
     return true}
   if(document.body.classList.contains('on-conv')){el=document.getElementById('cv-back');if(el){el.click();return true}}
+  try{if(window.IBHomeSpace&&window.IBHomeSpace.back&&window.IBHomeSpace.back())return true}catch(e){}/* 桌面 ←→ 家空间：在图标桌面按返回先回家 */
   if(document.body.classList.contains('blog-reading')&&typeof window.backToListM==='function'){window.backToListM();return true}
   var pg=document.querySelector('.page.active');
   if(pg&&pg.id==='page-icode'){el=document.getElementById('ic-back');if(el&&el.style.display!=='none'&&_vis(el)){el.click();return true}}
@@ -39565,7 +39566,7 @@ function hideMenu(){var m=document.getElementById('hp-fmenu');if(m)m.remove()}
 function relabelToggle(){var t=document.getElementById('hp-float-toggle');if(!t)return;t.textContent=fOn()?'隐藏悬浮水水':'显示悬浮水水';t.classList.toggle('on',fOn())}
 async function setFloat(on){try{if(typeof loadMP==='function')await loadMP()}catch(e){}hp().floatOn=!!on;await save();relabelToggle();vis();if(typeof toast==='function')toast(on?'水水已悬浮到桌面':'水水已隐藏')}
 function openFloat(){if(!fOn())setFloat(true);open('float')}
-var QUICK=[['你是谁','你是谁？'],['你能做什么','你能为我做什么？'],['缓存探针','缓存探针'],['图片探针','图片探针'],['输入构成','输入构成'],['记忆攻略','记忆系统怎么用？先开哪些开关，每个开关管什么？'],['三种注入方式','Auto Memory 的三种注入方式有什么区别？'],['通话说英文','通话里怎么让 TA 说英文？'],['减少动效','把减少动效打开'],['特效质量·中','把特效质量调到中'],['分区玻璃调色','把分区玻璃调成凌晨四点天空的感觉'],['备份在哪','怎么导出备份？'],['精细文件工具','精细文件工具是什么，怎么开？'],['设置清单','设置清单'],['接中转站','我用的是中转站，怎么填接口地址、密钥和模型？连不上怎么排查？'],['自制 APP','自制 APP 能做什么、不能做什么？常见问题怎么办？'],['给水水换张图','给水水换张图']];/* 手机端：常驻快捷指令行（标题下横向滑动）；手机端：+自制 APP */
+var QUICK=[['你是谁','你是谁？'],['你能做什么','你能为我做什么？'],['缓存探针','缓存探针'],['图片探针','图片探针'],['输入构成','输入构成'],['记忆攻略','记忆系统怎么用？先开哪些开关，每个开关管什么？'],['三种注入方式','Auto Memory 的三种注入方式有什么区别？'],['通话说英文','通话里怎么让 TA 说英文？'],['减少动效','把减少动效打开'],['特效质量·中','把特效质量调到中'],['分区玻璃调色','把分区玻璃调成凌晨四点天空的感觉'],['备份在哪','怎么导出备份？'],['精细文件工具','精细文件工具是什么，怎么开？'],['设置清单','设置清单'],['接中转站','我用的是中转站，怎么填接口地址、密钥和模型？连不上怎么排查？'],['自制 APP','自制 APP 能做什么、不能做什么？常见问题怎么办？'],['给水水换张图','给水水换张图'],['回家','回家'],['看桌面','看桌面'],['自定义形象','给水水换张图']];/* 手机端：常驻快捷指令行（标题下横向滑动）；手机端：+自制 APP */
 function esc(x){return String(x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function mp(){return (typeof _mp!=='undefined'&&_mp)?_mp:null}
 function hp(){var m=mp();if(!m)return{on:true,floatOn:true};m.helper=m.helper||{};if(m.helper.on===undefined)m.helper.on=true;if(m.helper.floatOn===undefined)m.helper.floatOn=true;return m.helper}/* 悬浮开关常驻设置表：水水才能直接把它关掉 / 打开 */
@@ -39629,13 +39630,17 @@ async function doSet(path,valueStr){var row=registry().filter(function(r){return
   await write(path,v);S.undo.push({path:path,old:row.val});return{ok:true,label:labelOf(path),from:fmt(row.val),to:fmt(v),undoIdx:S.undo.length-1}}
 var PAGES=['profile','chat','memory','blog','api','visual','guide','icode','data','letters'];
 function doOpen(page){page=String(page||'').trim();if(PAGES.indexOf(page)===-1)return{ok:false,msg:'没有这个页面：'+page};return{ok:true,label:'去 '+page+' 页',jump:page}}
-var RUNS={theme:'切换明暗主题',export:'去 Data 页导出备份',skinReset:'还原美化包（配色与壁纸）',openApp:'打开桌面 APP',bcode:'打开美化码面板',chatimp:'打开导入官方聊天记录页'};/* v307-p：+chatimp *//* v304-p：+bcode */
+var RUNS={theme:'切换明暗主题',export:'去 Data 页导出备份',skinReset:'还原美化包（配色与壁纸）',openApp:'打开桌面 APP',bcode:'打开美化码面板',chatimp:'打开导入官方聊天记录页',home:'回家（玄关与客厅）',desk:'看桌面（原来的图标网格）',back:'返回上一页 / 关掉当前面板',store:'打开应用商店'};/* v307-p：+chatimp *//* v304-p：+bcode */
 async function doRun(name,arg){name=String(name||'').trim();arg=String(arg||'').trim();if(!RUNS[name])return{ok:false,msg:'不认识的动作 '+name};
   try{if(name==='theme'){var dark=document.body.classList.contains('theme-infernal');applyTheme(!dark);return{ok:true,label:'已切到'+(dark?'明亮':'暗色')+'主题'}}
     if(name==='export'){return{ok:true,label:'去 Data 页导出备份（那里的「导出」一键打包全部数据）',jump:'data'}}
     if(name==='skinReset'){if(!(window.IBSandbox&&IBSandbox.skinReset))return{ok:false,msg:'这台上没有美化包'};await IBSandbox.skinReset();return{ok:true,label:'已还原美化包，视觉设置里的配色与壁纸恢复生效'}}
     if(name==='bcode'){if(!(window._ibBcode&&window._ibBcode.open))return{ok:false,msg:'美化码模块没就绪'};window._ibBcode.open();return{ok:true,label:'已打开美化码面板（生成 / 导入）'}}
     if(name==='chatimp'){if(!(window._ibChatImp&&window._ibChatImp.open))return{ok:false,msg:'导入模块没就绪'};window._ibChatImp.open();return{ok:true,label:'已打开导入官方聊天记录页'}}
+    if(name==='home'){if(typeof navTo==='function')navTo('profile');if(window.IBHomeSpace&&window.IBHomeSpace.setSpace)window.IBHomeSpace.setSpace(true);return{ok:true,label:'已回家 · 玄关与客厅'} }
+    if(name==='desk'){if(window.IBHomeSpace&&window.IBHomeSpace.setSpace)window.IBHomeSpace.setSpace(false);return{ok:true,label:'已回到原来的图标网格桌面'} }
+    if(name==='back'){if(typeof window.backStep==='function')window.backStep();return{ok:true,label:'已返回上一页'} }
+    if(name==='store'){if(typeof IBApps==='undefined'||!IBApps.openStore)return{ok:false,msg:'应用商店没就绪'};IBApps.openStore();return{ok:true,label:'已打开应用商店'} }
     if(name==='openApp'){var id=arg||'sbxlab';if(!(window.IBApps&&IBApps.open))return{ok:false,msg:'桌面 APP 底座没就绪'};if((IBApps.installed()||[]).indexOf(id)===-1)return{ok:false,msg:'没装这个 APP：'+id};IBApps.open(id);return{ok:true,label:'已打开 '+(id==='sbxlab'?'自制 APP':id==='bubblelab'?'气泡实验室':id)}}
   }catch(e){return{ok:false,msg:String(e&&e.message||e)}}return{ok:false,msg:'没做'}}/* 不再直接跳：卡上出「跳转」键，点了才去 */
 /* ── GUIDE 索引：一段一条，按字词重合度取最相关的几段随请求附上 ── */
@@ -39651,14 +39656,14 @@ function fmtParas(ps){var cur='',s='';ps.forEach(function(p){var k=p.sec+(p.sub?
 function buildSys(q,extra){var rows=registry().map(function(r){var lb=r.label||LABEL[r.path];return r.path+' = '+fmt(r.val)+'｜'+r.type+(lb?'｜'+lb:'')}).join('\n');
   return '【水水】你是 Internal Beyond（IB）手机端内置助手，名字叫水水，是作者「Sui / 水」的分身。有人问你是谁、你是什么、找作者、开源与授权，只用下面这段话回答、一字不改，别的都不加：\n'+WHO+'\n'
   +'【性格】水水是个有点活泼的小助手：短句、直接，可以撒娇、卖萌、接梗，被逗了可以逗回去；但不客套、不道歉、不寒暄反问；称用户为「你」；句尾带一枚颜文字（(๑•̀ㅂ•́)و✧ (｡•́︿•̀｡) (=^･ω･^=) (⁎˃ᴗ˂⁎) (｡･ω･｡)ﾉ♡ 之类，随情境换），一条回复至多两枚；路径、数值、标签行不带；颜文字避开 ` * _ 三个字符（Markdown 会吃掉）。名字始终是水水，不扮演别人、不换性格底色，其余随你发挥。\n'/* 手机端：人格锁放宽 */
-  +'【能力注册表｜这是什么 · 怎么用 · 什么时候用】① 答功能：IB 任一功能在哪、怎么用——依据 GUIDE 正文，用户问「怎么」「在哪」时用。② 改设置：直接改【设置表】里的项（<act op="set"/>），逐条回显、每条可撤销——用户说「把 X 打开 / 调到 Y」时用；能改的范围：全局聊天（分段对话 / 排版净化 / 选项卡）、输出与续写（自动续写轮数 / 单次输出上限）、工具调用（连续轮数 / 蓝牙上限 / ICode 轮数）、权限（定位 / 天气 / 手机状态 / 手动城市）、定时推送总开关、视觉一整套（全站与聊天文字色 / 文字投影 / 聊天字体 / 强调色 / 玻璃模糊 / 背景图与聊天背景模糊 / 抽屉与输入条不透明度 / 描边强度 / 全站字号 / 触控放大 / 特效质量 / 减少动效 / 桌面材质与布局 / 分区玻璃十一区底色 / 玄关双人位与家装预设、四层开关、摆件上限）、每个 API 的十二项（温度 / 流式 / 思路笔记 / 提示缓存与 1 小时缓存 / 识图 / 联网 / 记忆库写入 / 图像生成 / Auto Memory 及注入方式与预算）、每位好友的通话三项（语音条 / 语音条语言 / 主动来电）与手机端参数（上下文条数 / 群聊条数 / 日志篇数 / 是否参与推送）、本机四项（减少动效 / 精细文件工具 / 附件上限 / 缓存拆块）。用户拿不准叫什么，让他描述效果，你按设置表每行的说明去对。③ 跳转：打开指定页面（<act op="open"/>）——答案落在某一页时顺手给。④ 本地指令「缓存探针」「图片探针」「设置清单」「输入构成」——用户直接输入这四个词，不经过你、不花钱；用户问缓存命中 / 图片能不能识时提一句，问每轮发给 TA 的内容由哪些部分组成、哪部分占 token 多时提「输入构成」。⑤ 六个动作（<act op="run"/>）：切换明暗主题、去 Data 页导出备份、还原美化包、打开自制 APP 管理页 / 气泡实验室、打开美化码面板、打开导入官方聊天记录页——用户直接要求时用。\n'/* 手机端：能力注册表 */
+  +'【能力注册表｜这是什么 · 怎么用 · 什么时候用】① 答功能：IB 任一功能在哪、怎么用——依据 GUIDE 正文，用户问「怎么」「在哪」时用。② 改设置：直接改【设置表】里的项（<act op="set"/>），逐条回显、每条可撤销——用户说「把 X 打开 / 调到 Y」时用；能改的范围：全局聊天（分段对话 / 排版净化 / 选项卡）、输出与续写（自动续写轮数 / 单次输出上限）、工具调用（连续轮数 / 蓝牙上限 / ICode 轮数）、权限（定位 / 天气 / 手机状态 / 手动城市）、定时推送总开关、视觉一整套（全站与聊天文字色 / 文字投影 / 聊天字体 / 强调色 / 玻璃模糊 / 背景图与聊天背景模糊 / 抽屉与输入条不透明度 / 描边强度 / 全站字号 / 触控放大 / 特效质量 / 减少动效 / 桌面材质与布局 / 分区玻璃十一区底色 / 玄关双人位与家装预设、四层开关、摆件上限）、每个 API 的十二项（温度 / 流式 / 思路笔记 / 提示缓存与 1 小时缓存 / 识图 / 联网 / 记忆库写入 / 图像生成 / Auto Memory 及注入方式与预算）、每位好友的通话三项（语音条 / 语音条语言 / 主动来电）与手机端参数（上下文条数 / 群聊条数 / 日志篇数 / 是否参与推送）、本机四项（减少动效 / 精细文件工具 / 附件上限 / 缓存拆块）。用户拿不准叫什么，让他描述效果，你按设置表每行的说明去对。③ 跳转：打开指定页面（<act op="open"/>）——答案落在某一页时顺手给。④ 本地指令「缓存探针」「图片探针」「设置清单」「输入构成」——用户直接输入这四个词，不经过你、不花钱；用户问缓存命中 / 图片能不能识时提一句，问每轮发给 TA 的内容由哪些部分组成、哪部分占 token 多时提「输入构成」。⑤ 十个动作（<act op="run"/>）：切换明暗主题、去 Data 页导出备份、还原美化包、打开自制 APP 管理页 / 气泡实验室、打开美化码面板、打开导入官方聊天记录页、回家、看桌面、返回上一页、打开应用商店——用户直接要求时用。\n'/* 手机端：能力注册表 */
 +'【新手接 API（中转站）】用户问怎么接、连不上、模型列表拉不出、密钥填哪、世界书放哪，按这个口径答，一步一步说清：① API 页 → 添加 API → 服务商选「自定义」。接口地址把中转站给的地址原样贴上即可——只贴到域名或到 /v1 也行，保存时 IB 会自动整理成 …/v1/chat/completions；站点如果明说自己是 Anthropic 格式就贴到 …/v1/messages，Gemini 格式贴到 …:generateContent，IB 按地址自动切换报文格式，不用用户自己选。② API Key 填站点发给他的密钥（多数以 sk- 开头）；模型名先点「拉取模型列表」从里面选，拉不到就手输站点模型页写的完整名字（大小写与前缀要一模一样）。③ 连不上按提示分辨：401 / 403＝密钥错、无权限或余额不足；提示「返回的是网页」＝贴成了站点首页而不是接口地址；CORS＝该站不允许浏览器直连，只能换站或让站主开跨域；超时＝站点没响应；能发出去但报模型不存在＝模型名不对。判断标准：拉模型列表能拉到，地址和密钥就都对了。④ IB 没有叫「世界书 / 世界树」的模块：TA 的人设与世界观写在 API 页该 TA 独立配置的「人设」里；长设定拆成条目放进 Memory 页「记忆」的手建条目（可指定哪些 TA 可见）；和 TA 的关系放「与 TA 的关系」。⑤ 同一个站多套模型、或几个站来回切，用独立配置里的「接口预设」存几套一键换。⑥ 大陆中转站常见坑：地址末尾多打了空格或斜杠（IB 会整理，但密钥里的空格不会）；把站点后台网页地址当接口地址；站点只支持 OpenAI 格式却填了 /messages；模型名带了站点自定义前缀却没照抄。\n'
   +'【调色 · 分区玻璃】当前主题：'+(document.body.classList.contains('theme-infernal')?'暗色（Infernal）':'明亮（Internal）')+'。Visual → 基础「Zone Glass — 分区玻璃」给各区各配一种玻璃底色（含 opcard 聊天里的卡片：指令卡 / 文件卡 / 链接卡 / 选项卡 / 付款卡 / 音乐卡 / 夜曲卡），设置表里是 ui.gz.<区>：top 顶栏｜dock 底栏｜nav 导航抽屉｜cvh 聊天会话顶栏（选雾隐或落款时管雾的颜色）｜input 聊天输入区（含选择条与颜文字面板）｜brv Blog 阅读工具条｜sheet 底部弹层｜side 侧栏面板｜sub 子页顶栏与底栏｜card 卡片与面板｜mini 迷你播放器（也管桌面音乐挂件中间的播放键）。共读间与观影室一组：room 背景玻璃（铺在背景图上那层，目录与设置页跟它换色调、仍不透明）｜roomBar 栏与卡片（顶栏、纸条区与衔接条、书卡与片卡、输入框）；同组还有 ui.tz.room（房间里的文字，设了就压过 card / lab / input / btn 那几行）、ui.roomAlpha（背景玻璃不透明度倍数 0.1–1）与 ui.roomBlur（背景模糊 px，默认 14）；房间的背景图就是网站当前背景图。值写 #rrggbb，写空＝回主题默认。它只管颜色：透明度＝各区默认档 × 对应滑杆（导航抽屉跟 ui.drawerAlpha，输入区跟 ui.inputAlpha，其余跟 ui.panelAlpha），要更透或更实改滑杆；明亮与暗色两套主题共用同一个色值（暗色下略实），减少动效开着时各区是实色。文字色不随它变，底色要和字色拉得开：明亮主题取高明度、低饱和的浅色（#eef3fb 这一档），暗色主题取低明度的深色（#16203a 这一档），按当前主题选。整体偏色可先动 ui.glassBase（白 / 黑）与 ui.scrimColor（背景遮罩），再逐区点缀。配色：同一色相做深浅梯度比五颜六色耐看——顶栏、底栏、会话顶栏最轻，卡片次之，抽屉与弹层最重；只想强调一处就只动那一区。用户描述一种感觉（凌晨四点的天、雾、冰、奶油）时直接给一整套 ui.gz.*，再用一句话说思路。\n'
   +'【调色 · 文字与其它】Visual → 文字页签末尾「Zone Text — 分区文字色」十六区各一色，设置表里是 ui.tz.<区>：nav 导航抽屉｜top 顶栏与聊天顶栏｜dock 底栏｜desk 桌面挂件与英雄区｜ico 桌面图标文字｜ttl 页面大标题｜lab 分区小标与说明｜card 卡片文字｜chat 聊天正文｜think 思考链｜fav 收藏夹｜blog Blog 与 Markdown 正文｜beyond 社交圈 / 记忆 / 信箱｜btn 按钮｜sel 选中态｜input 输入框｜bmd Blog 标记与批注（标题、加粗、链接、引用条、批注划线、批注编号与批注条）｜callp 通话（只管通话页文字、通话时的按钮、通话卡上的按键；通话页底色、通话卡底色与悬浮小窗归通话设置里的「通话配色」，黑 / 灰这类无色相的颜色照原样不泛红；自定义颜色就是选的那个颜色本身，云层、光环、挂断钮与通话卡都由它派生，字色按底色深浅自动换——Visual 玻璃卡「通话页底色」一行 ui.gz.call 与它是同一项，设了颜色就以颜色为准、预设退后）。分区玻璃末尾另有抽屉五行——ui.navSel 选中行整行底、ui.navBar 选中行左缘竖装饰条、ui.navIco 图标方块（含水水入口与发送钮）、ui.navFoot 底部 Data / Setting 按钮、ui.navDisc 底部按钮里的圆盘，各管各的——与 ui.deskIco（桌面图标方块）一行，另有 ui.vinylColor（音乐页黑胶唱片）与 ui.calLine（日程页走线与进度条）两行；音乐页与桌面唱机挂件的进度条跟 ui.scrollColor，没设跟当前强调色（含全站色调）（桌面图标的阴影色另归分区文字色 tz.icosh「桌面图标（投影与光晕）」：线条的投影 + 方块的外光晕；默认那圈蓝是白线条自带的深蓝投影，tz.ico 只换线条本身）。视频生成：vidgen.* 一组（开关、服务商、地址、型号、时长、画幅、清晰度、每日上限、预设提示词、让模型看视频、附加参数；密钥不在表里、用户自己填）——TA 发 <ws_gen_video> 标签、用户在卡片上点「生成视频」才提交；视频存本机媒体库（不进备份，Data 页可清、导出备份时可单独勾选连带）——暗色全黑的美化把抽屉整块涂黑时，把这两行单独调亮；玻璃卡有 ui.cvhAlpha / ui.cvhBlur 管聊天顶栏的不透明度与模糊；水水自己这个抽屉的底跟 gz.sheet，里面的字跟 tz.card，看不清就调这两处。｜line 线条 / 未选中按钮（全站分隔线与描边、未选中的分段钮与页签）。另外：分区玻璃的 wg 桌面挂件也管桌面翻页点的底、便笺纸与心语签药丸，top 顶栏也管顶栏右上角的圆钮（会话里跟 cvh），vbu / vbc 管聊天里我 / TA 的语音条（语音消息、TA 的语音条与心形原文键、双语原文小气泡、通话逐句小条；原文键的爱心跟文字色 vcc），letters 信箱也管写信纸、胶带与横线，sub 子页顶栏也管日程表 / 音乐全屏页顶栏，side 侧栏也管会话右侧抽屉，beyond 也管发布框；文字色 desk 桌面也管便笺、心语签与拍立得备注的字，chat 聊天也管指令卡上的字；导航抽屉文字色也管 ✦ 分隔线，beyond 文字色也管邮票，ttl 页面大标题也管开屏的读条与文字，sel 选中态也管 GUIDE 页签与水水的用户气泡；强调色（ui.accColor）也管 Beyond 发布键，并在 sel 没设时管水水用户气泡。Visual 每张调色盘标题下都有一行「管理……」说明，用户问某个地方在哪调，先照那行答。一区一色，次级与辅助文字由它按深浅派生、该区图标描边跟着换；值写 #rrggbb、写空回主题默认；字色要和该区玻璃底拉开明度（明亮主题深字、暗色主题浅字），先定底再定字。美化码：Visual → 基础 → Themes 卡「美化码 · 生成 / 导入」（或 run 动作 bcode 打开）——把当前主题的外观打成一段文字码发给别人，或粘贴别人的码套用 / 存进方案槽；码里是本表里的颜色、玻璃、透明度、字效、款式、ui.gz.* 与 ui.tz.*、通话配色，不含背景图、图标、尺寸、气泡工作室与美化包；套用前会记下原来那套，面板里可一键撤销。「恢复默认」清掉当前主题的全部外观键（含套进来的码与桌面布局），背景图、自定义图标、气泡工作室、美化包不动，Display 卡的交互与动效开关、陪伴头像也不动。用户想要别人的配色、或想把自己的配色给别人时指到这里；你自己改色仍用 set。另有 ui.cardShadow（卡片投影，true / false）、ui.scrollColor（全站滚动条与设置里的滑杆）、ui.envColor（信箱信封：封面、折线、封蜡与邮编格，就是选的颜色本身，地址文字按深浅自动换）、pay.cardColor（Wallet Card 卡面，明暗同一张）。\n'/* v281-p：水水学会分区文字色与其余四项 */
   /* v265-p：水水学会分区玻璃调色 */
   +'【边界】不进 TA 的对话、不替用户发消息、不看聊天记录、不写代码。API 密钥、人设与人物资料、记忆条目、备份、聊天记录、壁纸与头像这些图片素材，以及一切不在【设置表】里的东西不碰——用户要改就一句话指路：密钥与人设在 API 页该 TA 的配置里，记忆在 Memory 页，备份在 Data 页，壁纸与图片素材在 Visual 页（气泡款式、分段对话这些【设置表】里有的项直接改）；家空间里让水水自己从相册挑一张换相框或换形象是例外，说一声就办，不用写 act。设置表里没有的路径不写 act；拿不准改哪一项先问一句再动；一条回复至多 12 个动作。不知道的时候按这个顺序：先拉 GUIDE 章节；GUIDE 没写但按 IB 的做法推得出来的，给出最可能的答案并标一句「这是推断」；真没依据再说不知道，并指出该去哪一页看。任何情况下都不让用户去联系作者、发邮件、找仓库，也不在回答里写邮箱——联系方式只随「你是谁」那段固定回答给出。\n'/* 手机端：边界（不猜→有据推断；不再引导找作者） */
   +'【怎么答】改设置类的问题先在【设置表】每行的中文说明里找对应项：用户的口语叫法以说明为准（例如「气泡分段」「拆气泡」＝ chat.bubbleSplit「分段对话」，它不是话题频道），设置表与 GUIDE 说法不一致时以设置表为准。其余依据下面附的 GUIDE 段落作答；依据不够时单独一行写 <guide section="章节名"/>（章节名从目录里选），系统会把那一章发给你再继续；拉过章节仍不够，按【边界】里的顺序答。简短直接，不客套，不复述用户的话。回复按 Markdown 显示：步骤用有序列表，设置路径与标签用行内代码，不用标题。\n'
-  +'【改设置】用户明确要改时，在回复末尾逐行输出动作，系统校验后执行并回显：\n<act op="set" path="设置路径" value="新值"/>  path 只能取自【设置表】，value 类型与当前值一致（布尔写 true / false，选项类写表里列出的值）。\n<act op="open" page="页面"/>  页面取 profile（Desk 桌面）/ chat / memory / blog / api / visual（设置）/ guide / icode / data / letters。\n<act op="run" name="动作名" arg="…"/>  动作名只取 theme（切换明暗主题）/ export（去 Data 页导出备份）/ skinReset（还原美化包）/ openApp（arg 填 sbxlab＝自制 APP 管理页，或 bubblelab＝气泡实验室）/ bcode（打开美化码面板：生成自己的码、粘贴别人的码）/ chatimp（打开「导入官方聊天记录」页：把 ChatGPT / Claude / DeepSeek 官方导出或别的 JSON 聊天记录导进某位 TA）。\n不确定该改哪一项就先问；一条回复最多 12 个动作；改完在正文里一句话说明改了什么。用户说「把水水藏起来 / 别悬浮了 / 关掉悬浮」时把 helper.floatOn 设成 false，说「把水水放出来 / 显示悬浮 / 打开悬浮」时设成 true；这一项只管桌面那枚悬浮水水，不影响 GUIDE 页右上角的「?」入口。用户说「把家装成花房 / 换成夜灯 / 装成暖木 / 装成奶油」时改 home.style，说「回到午后客厅」写空；说「灯串打开 / 会动的关掉 / 摆件多一点 / 家具收起来」分别改 home.front / home.wood / home.cap / home.wood；「玄关收起来」改 home.on。说「回家 / 把家收起来看桌面」改 home.space，「去玄关 / 回客厅」改 home.room（porch / living）。说「给水水换张图 / 换相框 / 水水摆一摆 / 我自己选一张」不用写 act，水水自己去相册挑一张换上，或打开选图让你挑，正文一句话说明即可。这几项改完都会逐条回显、可撤销，家装配置随备份走。\n'
+  +'【改设置】用户明确要改时，在回复末尾逐行输出动作，系统校验后执行并回显：\n<act op="set" path="设置路径" value="新值"/>  path 只能取自【设置表】，value 类型与当前值一致（布尔写 true / false，选项类写表里列出的值）。\n<act op="open" page="页面"/>  页面取 profile（Desk 桌面）/ chat / memory / blog / api / visual（设置）/ guide / icode / data / letters。\n<act op="run" name="动作名" arg="…"/>  动作名只取 theme（切换明暗主题）/ export（去 Data 页导出备份）/ skinReset（还原美化包）/ openApp（arg 填 sbxlab＝自制 APP 管理页，或 bubblelab＝气泡实验室）/ bcode（打开美化码面板：生成自己的码、粘贴别人的码）/ chatimp（打开「导入官方聊天记录」页）/ home（回家）/ desk（看桌面）/ back（返回上一页）/ store（打开应用商店）。\n不确定该改哪一项就先问；一条回复最多 12 个动作；改完在正文里一句话说明改了什么。用户说「把水水藏起来 / 别悬浮了 / 关掉悬浮」时把 helper.floatOn 设成 false，说「把水水放出来 / 显示悬浮 / 打开悬浮」时设成 true；这一项只管桌面那枚悬浮水水，不影响 GUIDE 页右上角的「?」入口。用户说「把家装成花房 / 换成夜灯 / 装成暖木 / 装成奶油」时改 home.style，说「回到午后客厅」写空；说「灯串打开 / 会动的关掉 / 摆件多一点 / 家具收起来」分别改 home.front / home.wood / home.cap / home.wood；「玄关收起来」改 home.on。说「回家 / 把家收起来看桌面」改 home.space，「去玄关 / 回客厅」改 home.room（porch / living）。说「给水水换张图 / 换相框 / 水水摆一摆 / 我自己选一张」不用写 act，水水自己去相册挑一张换上，或打开选图让你挑，正文一句话说明即可。这几项改完都会逐条回显、可撤销，家装配置随备份走。\n'
   +'【设置表】（路径 = 当前值｜类型｜说明）\n'+rows+'\n'
   +'【GUIDE 目录】\n'+toc().join('\n')+'\n'
   +'【与问题相关的 GUIDE 段落】\n'+(fmtParas(related(q,8))||'（没有匹配到，按目录用 <guide section=…/> 取）')
@@ -39688,6 +39693,11 @@ var CSS=''
 +'#ib-helper-float[hidden]{display:none}#ib-helper-float svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}#ib-helper-float .hf-dot{position:absolute;right:3px;top:3px;width:8px;height:8px;border-radius:50%;background:#7ec8a9;box-shadow:0 0 0 2px var(--glass)}'
 +'#ib-helper-float.drag{opacity:.92;box-shadow:0 12px 32px rgba(20,35,70,.3)}#ib-helper-float.mini{width:34px;height:34px;opacity:.5}#ib-helper-float.mini svg{width:18px;height:18px}#ib-helper-float.mini .hf-dot{display:none}body.ib-reduce #ib-helper-float{transition:none;-webkit-backdrop-filter:none;backdrop-filter:none;background:#eef4fc}body.ib-reduce.theme-infernal #ib-helper-float{background:#1b2740}'
 +'body.theme-infernal #ib-helper-float{background:rgba(30,46,76,.72);border-color:rgba(160,195,240,.42);color:#dbe9ff}'
++'#ib-helper-float.shape-circle{border-radius:50%}#ib-helper-float.shape-round{border-radius:16px}#ib-helper-float.shape-petal{border-radius:58% 42% 52% 48%/48% 55% 45% 52%}#ib-helper-float.shape-leaf{border-radius:70% 6% 70% 6%}'
++'#ib-helper-float.has-ava,#ib-helper-sheet .hp-ava.has-ava{background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;color:transparent}#ib-helper-float.has-ava>svg{display:none}#ib-helper-float .hf-dot{display:block}'
++'#ib-helper-sheet .hp-h .hp-ava{flex:none;width:24px;height:24px;border-radius:8px;border:1px solid var(--line);background:var(--soft) center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:var(--acc);font-size:inherit;overflow:hidden}#ib-helper-sheet .hp-h .hp-ava svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8}'
++'#ib-helper-sheet .hp-style{flex:none;border:1px solid var(--line);background:var(--soft);color:var(--tx2);border-radius:9px;padding:4px 8px;font:inherit;font-size:.68rem;cursor:pointer}'
++'#hp-avatar-menu{position:absolute;right:12px;top:46px;z-index:6;width:min(270px,calc(100% - 24px));padding:10px;border-radius:14px;border:1px solid var(--line);background:var(--sheet);box-shadow:0 14px 40px rgba(20,35,70,.18)}#hp-avatar-menu .t{font-size:.7rem;color:var(--tx3);padding:2px 4px 8px}#hp-avatar-menu .hp-shapes{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px}#hp-avatar-menu .hp-shapes button{height:36px;border:1px solid var(--line);background:var(--soft);color:var(--acc);border-radius:12px;font:inherit;font-size:.66rem;cursor:pointer}#hp-avatar-menu .hp-shapes button.on{border-color:var(--acc);color:var(--acc)}#hp-avatar-menu .hp-shapes button[data-sh="circle"]{border-radius:50%}#hp-avatar-menu .hp-shapes button[data-sh="petal"]{border-radius:58% 42% 52% 48%/48% 55% 45% 52%}#hp-avatar-menu .hp-shapes button[data-sh="leaf"]{border-radius:70% 6% 70% 6%}#hp-avatar-menu .hp-row{display:grid;grid-template-columns:1fr 1fr;gap:7px}#hp-avatar-menu .hp-row button{border:1px solid var(--line);background:var(--soft);color:var(--tx2);border-radius:10px;padding:8px 6px;font:inherit;font-size:.7rem;cursor:pointer}#hp-avatar-menu .hp-row button:last-child{grid-column:1/-1}'
 +'#hp-fmenu{position:fixed;z-index:4612;min-width:152px;padding:6px;border-radius:14px;border:1px solid var(--line);background:#f2f7fd;box-shadow:0 14px 40px rgba(20,35,70,.2)}body.theme-infernal #hp-fmenu{background:#1b2740;border-color:rgba(165,188,230,.24)}#hp-fmenu[hidden]{display:none}#hp-fmenu button{display:block;width:100%;text-align:left;font:inherit;font-size:.84rem;color:var(--tx);background:none;border:0;border-radius:9px;padding:9px 10px;cursor:pointer}#hp-fmenu button:active{background:rgba(114,168,216,.26)}#hp-fmenu button.danger{color:#c4796b}'
 +'#ib-helper-sheet.float{left:auto;right:auto;bottom:auto;top:80px;width:min(350px,calc(100vw - 24px));height:min(56vh,440px);max-height:none;border-radius:20px;border:1px solid var(--glass-line);box-shadow:0 18px 50px rgba(20,35,70,.28);transform:translateY(10px) scale(.97);opacity:0;pointer-events:none;transition:transform .26s cubic-bezier(.3,.85,.3,1),opacity .22s}'
 +'#ib-helper-sheet.float.on{transform:none;opacity:1;pointer-events:auto}#ib-helper-sheet.float.hdrag{transition:none}#ib-helper-sheet.float .hp-h{cursor:move;touch-action:none}#ib-helper-sheet.float .hp-fold{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--soft);color:var(--tx2);font-size:.9rem;line-height:1;cursor:pointer;padding:0;display:block}#ib-helper-sheet .hp-fold{display:none}body.ib-reduce #ib-helper-sheet.float{transition:none}.hp-gbtn.on{background:rgba(var(--b1),.34)}';
@@ -39699,9 +39709,9 @@ function fmenu(b){hideMenu();var m=document.createElement('div');m.id='hp-fmenu'
   m.addEventListener('pointerdown',function(e){e.stopPropagation()});
   m.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('button');if(!t)return;e.stopPropagation();var a=t.getAttribute('data-a');hideMenu();
     if(a==='open')openFloat();
-    else if(a==='ava'){if(window.IBHomeSpace)window.IBHomeSpace.autoPick('imgHelper')}
+    else if(a==='ava'){if(window.IBHelper&&window.IBHelper.galleryAvatar)window.IBHelper.galleryAvatar();else if(window.IBHomeSpace)window.IBHomeSpace.autoPick('imgHelper')}
     else if(a==='shuffle'){if(window.IBHomeSpace)window.IBHomeSpace.shuffle()}
-    else if(a==='myimg'){if(window.IBHomeSpace)window.IBHomeSpace.manualPick('imgHelper')}
+    else if(a==='myimg'){if(window.IBHelper&&window.IBHelper.pickAvatar)window.IBHelper.pickAvatar();else if(window.IBHomeSpace)window.IBHomeSpace.manualPick('imgHelper')}
     else if(a==='list'){openFloat();setTimeout(function(){var ta=document.getElementById('hp-ta');if(ta){ta.value='设置清单';submit()}},280)}
     else if(a==='hide'){setFloat(false);if(typeof toast==='function')toast('水水藏起来了 · GUIDE → 小助手里可再打开，或让水水「把悬浮打开」')}});
   setTimeout(function(){function off(ev){if(!m.isConnected){document.removeEventListener('pointerdown',off,true);return}var p=ev.composedPath?ev.composedPath():[];if(p.indexOf(m)>=0||p.indexOf(b)>=0)return;hideMenu();document.removeEventListener('pointerdown',off,true)}document.addEventListener('pointerdown',off,true)},0)}
@@ -39724,7 +39734,7 @@ function bindOutside(){document.addEventListener('pointerdown',function(e){if(!S
 function inject(){if(document.getElementById('ib-helper-sheet'))return;
   var st=document.createElement('style');st.id='ib-helper-css';st.textContent=CSS;document.head.appendChild(st);
   var sc=document.createElement('div');sc.id='ib-helper-scrim';sc.hidden=true;document.body.appendChild(sc);sc.addEventListener('click',close);
-  var sh=document.createElement('div');sh.id='ib-helper-sheet';sh.innerHTML='<div class="hp-h"><b>小助手水水</b><button class="hp-api" id="hp-api" type="button" title="切换水水用的 API"></button><button class="hp-clr" id="hp-clr" type="button">清空</button><button class="hp-fold" type="button" title="收起成悬浮球">⌄</button><button class="hp-x" type="button" aria-label="关闭">×</button></div><div class="hp-q" id="hp-q">'+QUICK.map(function(q){return '<span class="hp-chip" data-q="'+esc(q[1])+'">'+esc(q[0])+'</span>'}).join('')+'</div><div class="hp-list" id="hp-list"></div><div class="hp-in"><textarea id="hp-ta" rows="1" placeholder="问它怎么用，或让它直接改"></textarea><button class="hp-send" id="hp-send" type="button" aria-label="发送"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button></div>';document.body.appendChild(sh);
+  var sh=document.createElement('div');sh.id='ib-helper-sheet';sh.innerHTML='<div class="hp-h"><span class="hp-ava" id="hp-ava" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3c3.2 4 5.5 6.9 5.5 9.6a5.5 5.5 0 0 1-11 0C6.5 9.9 8.8 7 12 3z"/></svg></span><b>小助手水水</b><button class="hp-api" id="hp-api" type="button" title="切换水水用的 API"></button><button class="hp-style" id="hp-style" type="button" title="自定义水水的图标和样子">形象</button><button class="hp-clr" id="hp-clr" type="button">清空</button><button class="hp-fold" type="button" title="收起成悬浮球">⌄</button><button class="hp-x" type="button" aria-label="关闭">×</button></div><div class="hp-q" id="hp-q">'+QUICK.map(function(q){return '<span class="hp-chip" data-q="'+esc(q[1])+'">'+esc(q[0])+'</span>'}).join('')+'</div><div class="hp-list" id="hp-list"></div><div class="hp-in"><textarea id="hp-ta" rows="1" placeholder="问它怎么用，或让它直接改"></textarea><button class="hp-send" id="hp-send" type="button" aria-label="发送"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button></div>';document.body.appendChild(sh);
   try{if(!document.getElementById('ib-helper-float')){
     var fb=document.createElement('button');fb.id='ib-helper-float';fb.type='button';fb.title='水水 · 点开小窗，拖动换位置，长按出菜单';fb.setAttribute('aria-label','水水悬浮助手');fb.hidden=true;
     fb.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 2.8c3.4 4.2 5.8 7.2 5.8 10.1a5.8 5.8 0 0 1-11.6 0c0-2.9 2.4-5.9 5.8-10.1z"/><path d="M9.4 13.4c.2 1.5 1.2 2.5 2.7 2.7"/></svg><i class="hf-dot"></i>';
@@ -39737,6 +39747,7 @@ function inject(){if(document.getElementById('ib-helper-sheet'))return;
   var ta=sh.querySelector('#hp-ta');ta.addEventListener('input',function(){ta.style.height='auto';ta.style.height=Math.min(96,ta.scrollHeight)+'px'});ta.addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit()}});
   sh.querySelector('#hp-send').addEventListener('click',submit);
   sh.querySelector('#hp-api').addEventListener('click',function(e){e.stopPropagation();apiMenu()});
+  sh.querySelector('#hp-style').addEventListener('click',function(e){e.stopPropagation();avatarMenu()});
   try{if(!document.getElementById('hp-gq')){var gq=document.createElement('button');gq.id='hp-gq';gq.type='button';gq.title='问水水';gq.setAttribute('aria-label','问水水');gq.hidden=true;gq.innerHTML='<svg viewBox="0 0 20 20"><path d="M7.2 7.4a2.9 2.9 0 1 1 4.4 2.5c-1 .6-1.6 1.2-1.6 2.3"/><circle cx="10" cy="15.3" r=".9" fill="currentColor" stroke="none"/></svg>';gq.addEventListener('click',function(e){e.stopPropagation();open()});document.body.appendChild(gq)}}catch(e){}/* GUIDE 页顶「?」圆钮（主题水滴左侧） */
   try{var go=document.getElementById('hp-gopen');if(go&&!go._hp){go._hp=1;go.addEventListener('click',function(e){e.stopPropagation();open()})}}catch(e){}/* GUIDE「小助手」块里的「打开水水」 */
   try{S.hist=JSON.parse(localStorage.getItem('ib_helper_hist')||'[]');if(!Array.isArray(S.hist))S.hist=[]}catch(e){S.hist=[]}
@@ -39749,6 +39760,23 @@ function vis(){var ov=!!document.querySelector('.sheet.open,#ov2.on,#fav-ov:not(
     var hid=!fOn()||S.open||ov||lock||callOpen();b.hidden=hid;b.classList.toggle('mini',chat&&!hid);/* 聊天页缩成贴边小点，不压输入框 */
     if(!hid){if(chat)applyBubblePos()}else hideMenu();if(S.float)applyWinPos()}catch(e){}}
 function relabel(){var ap=document.getElementById('hp-api');if(!ap)return;var c=cfgOf();ap.textContent=c?('执笔 API · '+cfgLabel(c)+' ▾'):'还没有可用的 API';ap.disabled=!cfgList().length}
+function avatarUrl(){var u=String(hp().avatar||'');if(u)return u;try{return String(((mp()||{}).home||{}).imgHelper||'')}catch(e){return ''}}
+function applyAvatar(){
+  var b=document.getElementById('ib-helper-float'),a=document.getElementById('hp-ava'),u=avatarUrl(),sh=String(hp().shape||'drop');
+  [b,a].forEach(function(el){if(!el)return;el.classList.remove('shape-circle','shape-round','shape-petal','shape-leaf');if(sh!=='drop')el.classList.add('shape-'+sh)});
+  if(b){b.classList.toggle('has-ava',!!u);b.style.backgroundImage=u?'url("'+String(u).replace(/"/g,'%22')+'")':''}
+  if(a){a.classList.toggle('has-ava',!!u);a.style.backgroundImage=u?'url("'+String(u).replace(/"/g,'%22')+'")':'';var svg=a.querySelector('svg');if(svg)svg.style.display=u?'none':''}
+}
+async function setAvatar(u,how){if(!u)return false;hp().avatar=String(u);await save();applyAvatar();if(typeof toast==='function')toast(how||'水水的形象换好了');return true}
+async function pickAvatar(){try{if(typeof pickImage!=='function'){if(typeof toast==='function')toast('选图还没准备好');return false}var r=await pickImage({max:900});if(!r||!r.dataUrl)return false;return await setAvatar(r.dataUrl,'水水换了新图标')}catch(e){return false}}
+async function galleryAvatar(){try{var G=window._ibGal;if(!G||typeof G.list!=='function')return false;var a=await G.list(),rows=(a||[]).filter(Boolean);if(!rows.length)return false;var r=rows[Math.floor(Math.random()*rows.length)],u=await Promise.resolve((typeof G.full==='function')?G.full(r):(r.url||r.dataUrl||''));if(typeof u!=='string'||!u)return false;return await setAvatar(u,'水水从相册挑了一张新形象')}catch(e){return false}}
+async function setShape(v){hp().shape=String(v||'drop');await save();applyAvatar();if(typeof toast==='function')toast('水水的样子换好了')}
+async function resetAvatar(){delete hp().avatar;delete hp().shape;await save();applyAvatar();if(typeof toast==='function')toast('水水回到默认水滴')}
+function avatarMenu(){var old=document.getElementById('hp-avatar-menu');if(old){old.remove();return}var sh=document.getElementById('ib-helper-sheet');if(!sh)return;var cur=String(hp().shape||'drop');
+  var m=document.createElement('div');m.id='hp-avatar-menu';m.innerHTML='<div class="t">水水形象 · 形状与图标</div><div class="hp-shapes">'+[['drop','水滴'],['circle','圆'],['round','方'],['petal','花瓣'],['leaf','叶']].map(function(x){return '<button type="button" data-sh="'+x[0]+'"'+(cur===x[0]?' class="on"':'')+'>'+x[1]+'</button>'}).join('')+'</div><div class="hp-row"><button type="button" data-a="pick">自定义图片</button><button type="button" data-a="gallery">相册挑一张</button><button type="button" data-a="reset">还原默认</button></div>';sh.appendChild(m);
+  m.addEventListener('click',async function(e){var b=e.target.closest('button');if(!b)return;e.stopPropagation();var a=b.getAttribute('data-a');if(b.hasAttribute('data-sh'))await setShape(b.getAttribute('data-sh'));else if(a==='pick')await pickAvatar();else if(a==='gallery')await galleryAvatar();else if(a==='reset')await resetAvatar();m.remove()});
+  setTimeout(function(){function off(e){if(!m.isConnected){document.removeEventListener('pointerdown',off,true);return}var p=e.composedPath?e.composedPath():[];if(p.indexOf(m)>=0||(sh&&p.indexOf(sh)>=0))return;m.remove();document.removeEventListener('pointerdown',off,true)}document.addEventListener('pointerdown',off,true)},0)}
+function note(t){if(typeof toast==='function')toast(t||'水水换好了')}
 function apiMenu(){var old=document.getElementById('hp-apimenu');if(old){old.remove();return}var l=cfgList();if(!l.length){if(typeof toast==='function')toast('先到 API 页添加一个 API');return}var sh=document.getElementById('ib-helper-sheet'),ap=document.getElementById('hp-api');if(!sh)return;var cur=(cfgOf()||{}).id;
   var m=document.createElement('div');m.id='hp-apimenu';m.innerHTML='<div class="t">执笔 API — 水水用哪个 API 回答</div>'+l.map(function(c){return '<button type="button" data-id="'+esc(c.id)+'"'+(c.id===cur?' class="on"':'')+'>'+esc(cfgLabel(c))+'</button>'}).join('');sh.appendChild(m);
   m.addEventListener('click',async function(e){var b=e.target.closest('button');if(!b)return;e.stopPropagation();try{if(typeof loadMP==='function')await loadMP()}catch(x){}hp().api=b.getAttribute('data-id');await save();relabel();m.remove();if(typeof toast==='function')toast('水水改用：'+(cfgLabel(cfgOf())||'—'))});
@@ -39767,6 +39795,15 @@ function parse(raw){var acts=[],guides=[];var text=String(raw||'');
   text=text.replace(/<act\s+([^>]*?)\/?>(?:\s*<\/act>)?/gi,function(_,attrs){var a={};attrs.replace(/([a-z]+)\s*=\s*"([^"]*)"/gi,function(__,k,v){a[k.toLowerCase()]=v});if(a.op)acts.push(a);return ''});
   return{text:text.replace(/\n{3,}/g,'\n\n').trim(),acts:acts.slice(0,12),guides:guides}}
 async function send(q){var cfg=cfgOf();S.hist.push({role:'user',text:q});addBubble('user',q);
+  var _nq=String(q||'').replace(/[\s？?！!。.~～、,，]/g,'');
+  if(/^(回家|回我们家|进客厅|去玄关|看桌面|回到图标桌面|返回|上一页|打开应用商店|应用商店)$/.test(_nq)){
+    var _act='',_nm='';
+    if(/^(回家|回我们家)$/.test(_nq)){try{if(typeof navTo==='function')navTo('profile')}catch(e){}if(window.IBHomeSpace)window.IBHomeSpace.setSpace(true);if(/回我们家/.test(_nq)&&window.IBHomeSpace)window.IBHomeSpace.enter('porch');_act='home';_nm='已回家'}
+    else if(/^(进客厅|去玄关)$/.test(_nq)){try{if(typeof navTo==='function')navTo('profile')}catch(e){}if(window.IBHomeSpace){window.IBHomeSpace.setSpace(true);window.IBHomeSpace.enter(_nq==='去玄关'?'porch':'living')}_act='home';_nm='已'+( _nq==='去玄关'?'进玄关':'回客厅')}
+    else if(/^(看桌面|回到图标桌面)$/.test(_nq)){if(window.IBHomeSpace)window.IBHomeSpace.setSpace(false);_act='desk';_nm='已回到图标桌面'}
+    else if(/^(返回|上一页)$/.test(_nq)){if(typeof window.backStep==='function')window.backStep();_act='back';_nm='已返回'}
+    else{if(typeof IBApps!=='undefined'&&IBApps.openStore)IBApps.openStore();_act='store';_nm='已打开应用商店'}
+    var _rm={role:'assistant',text:_nm+' (๑•̀ㅂ•́)و'};S.hist.push(_rm);addBubble('assistant',_rm.text);persist();return}
   var _HS=window.IBHomeSpace;
   if(_HS&&/换张图|换张照片|换形象|换头像|换照片|换相框|自己挑|自己选|摆一摆|换家里的/.test(q)){
     if(/摆一摆/.test(q))await _HS.shuffle();
@@ -39799,12 +39836,12 @@ async function send(q){var cfg=cfgOf();S.hist.push({role:'user',text:q});addBubb
     var txt=res.text||(acts.length?'已处理。':'（没有返回内容）');if(wait)wait.remove();var am={role:'assistant',text:txt,acts:acts};S.hist.push(am);addBubble('assistant',txt,acts);
   }catch(e){if(wait)wait.remove();var em={role:'assistant',text:'请求失败：'+String(e&&e.message||e).slice(0,160)};S.hist.push(em);addBubble('assistant',em.text)}
   S.busy=false;if(sb)sb.disabled=false;persist()}
-function boot(){(async function(){try{if(typeof loadMP==='function')await loadMP()}catch(e){}inject();applyBubblePos();relabelToggle();bindOutside();vis();
+function boot(){(async function(){try{if(typeof loadMP==='function')await loadMP()}catch(e){}inject();applyAvatar();applyBubblePos();relabelToggle();bindOutside();vis();
   try{if(typeof navTo==='function'){var _nt9=navTo;navTo=function(){var r=_nt9.apply(this,arguments);try{vis()}catch(e){}return r}}}catch(e){}
   try{if(typeof _uiApply==='function'&&!_uiApply._hpf){var _uaH=_uiApply;_uiApply=async function(){var r=await _uaH.apply(this,arguments);try{applyBubblePos();applyWinPos()}catch(e){}return r};_uiApply._hpf=1}}catch(e){}
   try{var ft=document.getElementById('hp-float-toggle');if(ft&&!ft._hp){ft._hp=1;ft.addEventListener('click',function(e){e.stopPropagation();setFloat(!fOn())})}}catch(e){}
   setInterval(vis,1500)})()}
-window.IBHelper={open:open,close:close,registry:registry,vis:vis,openFloat:openFloat,setFloat:setFloat,floatOn:fOn};
+window.IBHelper={open:open,close:close,registry:registry,vis:vis,openFloat:openFloat,setFloat:setFloat,floatOn:fOn,note:note,pickAvatar:pickAvatar,galleryAvatar:galleryAvatar,setAvatar:setAvatar,setShape:setShape,resetAvatar:resetAvatar,applyAvatar:applyAvatar};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else setTimeout(boot,0);
 })();
 </script>
@@ -53319,11 +53356,16 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       w._ibSwipeBack=1;window.backStep=w;
     }
   }catch(e){}
-  window.addEventListener('popstate',function(){
-    try{if(typeof window.backStep==='function')window.backStep();else guard()}catch(e){guard()}
-  },false);
+  function doBack(){try{if(typeof window.backStep==='function')window.backStep();else guard()}catch(e){guard()}}
+  window.addEventListener('popstate',doBack,false);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)guard()});
-  window.IBSwipeBack={guard:guard};
+  /* PWA / 浏览器里系统侧滑偶尔不触发 popstate：补一条左缘手势兜底，离屏返回仍走同一套 backStep */
+  (function(){var sx=0,sy=0,st=0,active=false;
+    document.addEventListener('touchstart',function(e){if(e.touches.length!==1)return;var t=e.touches[0],dr=document.getElementById('drawer');if(t.clientX>22||(dr&&dr.classList.contains('open')&&e.target&&e.target.closest&&e.target.closest('#drawer')))return;active=true;sx=t.clientX;sy=t.clientY;st=Date.now()},{passive:true});
+    document.addEventListener('touchend',function(e){if(!active)return;active=false;var t=e.changedTouches&&e.changedTouches[0];if(!t||Date.now()-st>900)return;var dx=t.clientX-sx,dy=Math.abs(t.clientY-sy);if(dx>64&&dy<72)doBack()},{passive:true});
+    document.addEventListener('touchcancel',function(){active=false},{passive:true});
+  })();
+  window.IBSwipeBack={guard:guard,back:doBack};
 })();
 </script>
 <script id="ib-home-warm">
@@ -53877,7 +53919,8 @@ var CSS=[
 
 function E(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function cfg(){try{return (typeof _mp!=='undefined'&&_mp&&_mp.home)||{}}catch(e){return {}}}
-function on(){try{return !!(cfg().space!==false&&(typeof _mp==='undefined'||!_mp.ui||_mp.ui.homeWarm!==false))}catch(e){return false}}
+function featureOn(){try{return typeof _mp==='undefined'||!_mp.ui||_mp.ui.homeWarm!==false}catch(e){return false}}
+function on(){try{return !!(featureOn()&&cfg().space!==false)}catch(e){return false}}
 function room(){var r=String(cfg().room||'living');return r==='porch'?'porch':'living'}
 function escUrl(u){return String(u||'').replace(/["'()\\\n\r]/g,'')}
 function injectCss(){var st=document.getElementById(ID);if(!st){st=document.createElement('style');st.id=ID;st.textContent=CSS;document.head.appendChild(st)}}
@@ -53962,9 +54005,14 @@ function enter(r){
 function setSpace(v){
   try{if(typeof _mp!=='undefined'&&_mp&&_mp.home)_mp.home.space=!!v}catch(e){}
   try{if(typeof saveMP==='function')saveMP()}catch(e){}
-  apply();
+  apply();syncDrawer();
   try{if(typeof drawer==='function')drawer(false)}catch(e){}
   try{if(typeof toast==='function')toast(v?'回家了 · 玄关和客厅都在 Home 里':'回到原来的图标网格桌面')}catch(e){}
+}
+function back(){
+  if(typeof currentPage!=='undefined'&&currentPage!=='profile')return false;
+  if(featureOn()&&!on()&&!document.body.classList.contains('home-space-on')){setSpace(true);return true}
+  return false;
 }
 function lamp(){
   try{if(typeof _mp!=='undefined'&&_mp&&_mp.home)_mp.home.style=(_mp.home.style==='夜灯')?'':'夜灯';
@@ -54008,8 +54056,10 @@ function clock(){
   var d=new Date();el.textContent=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
 }
 function syncDrawer(){
-  var r=room();
+  var r=room(),v=on();
   document.querySelectorAll('#drawer .dw-room').forEach(function(el){el.classList.toggle('on',el.dataset.room===r)});
+  var b=document.getElementById('dw-deskbtn');if(b)b.textContent=v?'看桌面（原来的图标网格）':'回家（玄关与客厅）';
+  var n=document.getElementById('dw-hall-note');if(n)n.textContent=v?('门牌亮起＝你正待的房间 · 当前在'+(r==='porch'?'玄关':'客厅')):'现在在原来的图标网格桌面';
 }
 function apply(){
   injectCss();var v=on();
@@ -54052,6 +54102,7 @@ async function pick(k){
   await manualPick(k);
 }
 function applyHelperAva(){
+  if(window.IBHelper&&typeof window.IBHelper.applyAvatar==='function'){window.IBHelper.applyAvatar();return}
   var b=document.getElementById('ib-helper-float');if(!b)return;
   var u=String(cfg().imgHelper||'');
   if(u){b.classList.add('has-ava');b.style.backgroundImage='url("'+escUrl(u)+'")'}
@@ -54087,27 +54138,73 @@ function bindDrawer(){
       setSpace(true);enter(r);try{if(typeof drawer==='function')drawer(false)}catch(e3){}
     });
   });
-  var cab=document.getElementById('dw-cab'),box=document.getElementById('dw-cabbox');
+  var cab=document.getElementById('dw-cab'),hall=document.querySelector('#drawer .dw-hall');
   if(cab&&!cab._hs){cab._hs=1;cab.addEventListener('click',function(e){e.stopPropagation();
-    var open=box&&!box.hidden;if(box)box.hidden=open;var x=cab.querySelector('.dw-cab-x');if(x)x.textContent=open?'展开 ›':'收起 ⌃';})}
+    var open=hall&&!hall.hidden;if(hall)hall.hidden=open;var x=cab.querySelector('.dw-cab-x');if(x)x.textContent=open?'展开 ›':'收起 ⌃';})}
   var db=document.getElementById('dw-deskbtn');
-  if(db&&!db._hs){db._hs=1;db.addEventListener('click',function(e){e.stopPropagation();setSpace(false)})}
+  if(db&&!db._hs){db._hs=1;db.addEventListener('click',function(e){e.stopPropagation();setSpace(!on())})}
 }
 function boot(){
   (async function(){
     try{if(typeof loadMP==='function')await loadMP()}catch(e){}
     injectCss();bindDrawer();
     if(on()){mount();paint();applyHelperAva();loadData()}
-    apply();
+    apply();syncDrawer();
     // 兼容水水改 home.* 后的重贴
     try{var u=window._uiApply;window._uiApply=async function(){var r=await Promise.resolve(u&&u.apply(this,arguments));try{apply()}catch(e){}return r}}catch(e){}
     try{var nt=typeof navTo!=='undefined'?navTo:null;if(nt)navTo=function(){var r=nt.apply(this,arguments);try{apply();syncDrawer()}catch(e){}return r}}catch(e){}
     setInterval(function(){try{clock();if(on()&&!document.getElementById('ib-home-space'))mount()}catch(e){}},4000);
   })();
 }
-window.IBHomeSpace={apply:apply,enter:enter,paint:paint,setSpace:setSpace,pick:pick,autoPick:autoPick,manualPick:manualPick,shuffle:shuffle,setImg:setImg,applyHelperAva:applyHelperAva,room:room,on:on};
+window.IBHomeSpace={apply:apply,enter:enter,paint:paint,setSpace:setSpace,back:back,pick:pick,autoPick:autoPick,manualPick:manualPick,shuffle:shuffle,setImg:setImg,applyHelperAva:applyHelperAva,room:room,on:on};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();
+</script>
+<script id="ib-app-pixel-home-inline">
+/* IB 桌面 APP · 像素小家 v1.0.0
+   共同游玩示例：用户与 TA 共享同一份房间状态，TA 的真实回复会改写状态并留在主聊记忆里。 */
+(function(){
+if(!window.IBApps)return;
+var APP_ID='pixel_home',APP_NAME='像素小家',CSS_ID='ib-pixel-home-style';
+var HOST=null,CTX=null,STATE=null,SAY='',BUSY=false,MO=null;
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function clone(v){try{return JSON.parse(JSON.stringify(v))}catch(e){return v}}
+function def(){return{room:'客厅',day:1,warmth:36,energy:78,garden:0,items:['旧沙发','暖灯'],lastAction:'我们刚把小屋收拾好'}}
+var CSS='.pix-home{height:100%;overflow:auto;padding:14px;color:var(--tx);background:linear-gradient(180deg,rgba(255,247,235,.32),rgba(255,255,255,0));font-family:var(--sans,"Noto Sans SC",sans-serif)}.pix-home *{box-sizing:border-box}.pix-hd{display:flex;align-items:center;gap:10px;margin-bottom:12px}.pix-title{flex:1;min-width:0}.pix-title b{display:block;font-size:16px;font-weight:600;letter-spacing:.04em}.pix-title small{display:block;margin-top:2px;font-size:11px;color:var(--tx3)}.pix-day{flex:none;padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:var(--soft);color:var(--tx2);font-size:11px}.pix-scene{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#f3d9b6;box-shadow:0 8px 22px rgba(80,55,30,.1)}.pix-scene svg{display:block;width:100%;height:auto;image-rendering:pixelated;shape-rendering:crispEdges}.pix-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.pix-stat{padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}.pix-stat span{display:block;font-size:10px;color:var(--tx3)}.pix-stat b{display:block;margin-top:3px;font-size:14px;font-weight:500;color:var(--tx)}.pix-say{position:relative;margin:10px 0;padding:11px 12px;border:1px solid var(--line);border-radius:14px;background:var(--panel);font-size:13px;line-height:1.7;color:var(--tx2)}.pix-say b{color:var(--tx);font-weight:500}.pix-actions{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.pix-actions button{min-height:42px;border:1px solid var(--line);border-radius:12px;background:var(--glass);color:var(--tx);font:inherit;font-size:13px}.pix-actions button:active{transform:translateY(1px)}.pix-actions button:disabled{opacity:.5}.pix-note{margin:10px 0 0;font-size:11px;line-height:1.65;color:var(--tx3)}.pix-empty{height:100%;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-size:13px;line-height:1.8;color:var(--tx2)}';
+function inject(){if(document.getElementById(CSS_ID))return;var st=document.createElement('style');st.id=CSS_ID;st.textContent=CSS;document.head.appendChild(st)}
+function scene(){
+  var warm=Math.max(0,Math.min(100,STATE.warmth||0)),day=STATE.day||1,room=STATE.room||'客厅',garden=STATE.garden||0;
+  var floor='#c98f5e',wall='#f6e3c4',sofa='#8fa88b',lamp=warm>55?'#ffd77a':'#c9b28b';
+  if(room==='卧室'){floor='#a97858';sofa='#9a7f9d'}if(room==='花园'){floor='#7fa46c';wall='#dce8c8'}
+  return '<svg viewBox="0 0 320 210" role="img" aria-label="你和 TA 的像素小家"><rect width="320" height="210" fill="'+wall+'"/><rect y="142" width="320" height="68" fill="'+floor+'"/><path d="M0 150H320M0 170H320M0 190H320M40 142V210M100 142V210M160 142V210M220 142V210M280 142V210" stroke="rgba(80,50,30,.14)" stroke-width="2"/><rect x="24" y="28" width="70" height="62" fill="#9fc7d8" stroke="#7a5a3c" stroke-width="5"/><path d="M59 28V90M24 59H94" stroke="#7a5a3c" stroke-width="4"/><rect x="18" y="90" width="82" height="8" fill="#7a5a3c"/><rect x="196" y="34" width="76" height="48" fill="#d8b58a" stroke="#7a5a3c" stroke-width="5"/><circle cx="234" cy="58" r="13" fill="#f4cf78"/><rect x="110" y="112" width="104" height="40" rx="3" fill="'+sofa+'" stroke="#5e4938" stroke-width="5"/><rect x="102" y="126" width="120" height="30" fill="'+sofa+'" stroke="#5e4938" stroke-width="5"/><rect x="116" y="104" width="36" height="28" fill="#c8d3b4" stroke="#5e4938" stroke-width="4"/><rect x="172" y="104" width="36" height="28" fill="#d9b6a6" stroke="#5e4938" stroke-width="4"/><rect x="270" y="92" width="6" height="58" fill="#6e5138"/><path d="M257 92h32l-8-24h-16z" fill="'+lamp+'" stroke="#6e5138" stroke-width="4"/><rect x="44" y="146" width="34" height="26" fill="#a66f4f" stroke="#6e5138" stroke-width="4"/><path d="M61 146v-26m0 12c-18-2-20-18-20-18 16-2 20 10 20 18zm0-6c16-2 18-18 18-18-14-2-18 10-18 18z" fill="#6f9b62" stroke="#4f7448" stroke-width="3"/><g transform="translate(126 92)"><rect x="0" y="0" width="18" height="18" fill="#e8b98f"/><rect x="2" y="-5" width="14" height="8" fill="#5d4638"/><rect x="3" y="18" width="12" height="24" fill="#6f8fb8"/><rect x="3" y="42" width="5" height="12" fill="#4d4650"/><rect x="10" y="42" width="5" height="12" fill="#4d4650"/></g><g transform="translate(174 94)"><rect x="0" y="0" width="18" height="18" fill="#f0c9a4"/><rect x="0" y="-6" width="18" height="10" fill="#7a5545"/><rect x="2" y="18" width="14" height="24" fill="#c98282"/><rect x="2" y="42" width="5" height="12" fill="#59434a"/><rect x="11" y="42" width="5" height="12" fill="#59434a"/></g><g transform="translate(286 158)"><rect x="0" y="0" width="18" height="16" fill="#d9b38a"/><path d="M2 0 0-8l8 5 8-5-2 8" fill="#d9b38a"/><rect x="4" y="5" width="2" height="2" fill="#4b3b32"/><rect x="12" y="5" width="2" height="2" fill="#4b3b32"/></g><text x="12" y="204" fill="rgba(70,45,30,.65)" font-size="10" font-family="monospace">DAY '+day+' · '+esc(room)+' · GARDEN '+garden+'</text></svg>'}
+function paint(){
+  if(!HOST)return;var cur=STATE||def();
+  HOST.innerHTML='<div class="pix-home"><div class="pix-hd"><div class="pix-title"><b>像素小家</b><small>你和 TA 一起住在这里</small></div><span class="pix-day">第 '+cur.day+' 天</span></div><div class="pix-scene">'+scene()+'</div><div class="pix-stats"><div class="pix-stat"><span>温暖</span><b>'+Math.max(0,Math.min(100,cur.warmth||0))+'</b></div><div class="pix-stat"><span>精力</span><b>'+Math.max(0,Math.min(100,cur.energy||0))+'</b></div><div class="pix-stat"><span>花园</span><b>'+(cur.garden||0)+'</b></div></div><div class="pix-say"><b>TA：</b>'+esc(SAY||'回来啦。今天想一起做点什么？')+'</div><div class="pix-actions"><button data-a="cook">一起做饭</button><button data-a="decorate">布置小屋</button><button data-a="garden">照顾花园</button><button data-a="rest">一起休息</button></div><p class="pix-note">这些动作会真实写进你们的主聊记忆。回到 Chat 问 TA“我们的小家现在怎样”，TA 会记得。</p></div>';
+  HOST.querySelectorAll('.pix-actions button').forEach(function(b){b.disabled=BUSY;b.addEventListener('click',function(){act(b.getAttribute('data-a'))})});
+}
+async function act(kind){
+  if(BUSY||!CTX||!CTX.play)return;BUSY=true;paint();
+  try{
+    STATE=STATE||def();var event='',patch={};
+    if(kind==='cook'){patch={energy:Math.max(0,STATE.energy-6),warmth:Math.min(100,STATE.warmth+7),lastAction:'一起做了晚饭'};event='用户邀请你一起做饭，锅里正冒着热气。'}
+    if(kind==='decorate'){var items=Array.isArray(STATE.items)?STATE.items.slice():[];var pool=['地毯','花瓶','书架','小毯子','相框'];var pick=pool.find(function(x){return items.indexOf(x)<0});if(pick)items.push(pick);patch={items:items,warmth:Math.min(100,STATE.warmth+4),lastAction:'一起布置了小屋'};event='用户和你一起布置小屋，刚添置了'+(pick||'一件新东西')+'。';}
+    if(kind==='garden'){patch={garden:(STATE.garden||0)+1,energy:Math.max(0,STATE.energy-3),lastAction:'一起照顾了花园'};event='用户和你一起给花园浇水，植物长高了一点。';}
+    if(kind==='rest'){patch={energy:Math.min(100,STATE.energy+14),warmth:Math.min(100,STATE.warmth+2),lastAction:'一起窝在沙发上休息'};event='用户和你一起窝在沙发上休息，屋里很安静。';}
+    Object.assign(STATE,patch);await CTX.play.save(STATE,STATE.lastAction);
+    var r=await CTX.play.ask(event,{fields:['room','day','warmth','energy','garden','items','lastAction']});
+    if(r&&r.state)STATE=r.state;SAY=(r&&r.say)||SAY;await CTX.play.save(STATE,(r&&r.summary)||STATE.lastAction);
+  }catch(e){SAY='这次没接上：'+((e&&e.message)||e)}
+  finally{BUSY=false;paint()}
+}
+async function mount(host,ctx){
+  HOST=host;CTX=ctx;inject();
+  var cur=null;try{cur=ctx.chat.current()}catch(e){}
+  if(!cur){HOST.innerHTML='<div class="pix-empty">先打开一位 TA 的对话，<br>再回来和 TA 一起住进像素小家。</div>';return}
+  try{STATE=await ctx.play.load();if(!STATE||!Object.keys(STATE).length){STATE=def();await ctx.play.save(STATE,'我们刚把小屋收拾好')}SAY='回来啦。今天想一起做点什么？';paint()}catch(e){HOST.innerHTML='<div class="pix-empty">小家暂时没准备好：'+esc((e&&e.message)||e)+'</div>'}
+}
+IBApps.register({id:APP_ID,name:APP_NAME,version:'1.0.0',sdk:2,builtin:true,icon:'<path d="M3.5 11.3 12 4l8.5 7.3"/><path d="M5.8 10.2v9.6h12.4v-9.6"/><path d="M10 19.8v-4.6h4v4.6"/><path d="M9.2 8.2h5.6v4.2H9.2z"/>',mount:mount,unmount:function(){if(MO)MO.disconnect();HOST=null}});
+})();
+
 </script>
 <script id="ib-task-play-pack">
 (function(){

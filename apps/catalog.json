@@ -71,7 +71,7 @@
       "id": "pixel_home",
       "name": "像素小家",
       "version": "1.0.0",
-      "file": "ib-app-pixel-home.js",
+      "file": "inline",
       "desc": "和 TA 真正同住的小屋：一起做饭、布置、照顾花园、休息；TA 的真实回应会改写共同状态，并留在主聊记忆里",
       "icon": "<path d=\"M3.5 11.3 12 4l8.5 7.3\"/><path d=\"M5.8 10.2v9.6h12.4v-9.6\"/><path d=\"M10 19.8v-4.6h4v4.6\"/><path d=\"M9.2 8.2h5.6v4.2H9.2z\"/>",
       "builtin": true
