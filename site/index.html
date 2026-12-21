@@ -43185,23 +43185,23 @@ function eauCu(th) { return EAU_CU[th]; }
 const EAU_LEAF = { '#a9bdd7': 1, '#c1d1e5': 1, '#9cb2cf': 1, '#dbe5f1': 1, '#ffffff': 1, '#8fadd8': 1 };
 
 function eauFlower(fl, soft) { const N = V.theme === 'N', q = eauQ('tea'), H = -99 * Math.PI / 180;
-  return '<!--uwfl-->' + fl.replace(/#[0-9a-fA-F]{6}/g, m => { const k = m.toLowerCase();
+  return '<'+'!--uwfl--'+'>' + fl.replace(/#[0-9a-fA-F]{6}/g, m => { const k = m.toLowerCase();
     if (EAU_LEAF[k]) { if (soft) { const c0 = hexRGB(k), t0 = Math.max(0, Math.min(1, (rvLab(c0[0], c0[1], c0[2])[0] - 0.7) / 0.3)), L0 = k === '#ffffff' ? 0.8 : k === '#8fadd8' ? 0.6 : 0.3 + 0.26 * t0, C0 = k === '#ffffff' ? 0.035 : 0.08 - 0.02 * t0; /* 白线和 #8fadd8 是瓶身（玻璃瓶，「花瓶颜色改淡一些」），别的是枝叶 */ return toHex(rvRGB(L0, C0 * Math.cos(H), C0 * Math.sin(H))); } 
       const d = hexRGB(N ? RMX.night(k, 0.1) : k); return toHex(eauTone(d[0], d[1], d[2], V.theme, q[0], q[1], q[2])); }
     const sv2 = soft, c = hexRGB(k), t = Math.max(0, Math.min(1, (rvLab(c[0], c[1], c[2])[0] - 0.72) / 0.28)), L = sv2 ? 0.5 + 0.28 * t : soft ? 0.5 + 0.34 * t : N ? 0.7 + 0.25 * t : 0.83 + 0.165 * t, C = sv2 ? 0.095 - 0.04 * t : soft ? 0.1 - 0.05 * t : N ? 0.045 - 0.025 * t : 0.03 - 0.024 * t;  /* 暗色从 .7 起：再暗的话会落进「半透的身子」那一档（uw.js 的 glassify），花就虚没了 */
     if (sv2) { 
       const q3 = rvLab(c[0], c[1], c[2]), Cd = Math.hypot(q3[1], q3[2]), s = Math.max(0, Math.min(1, Cd / 0.05)), hp = Math.max(-101, Math.min(-82, (Cd > 0.004 ? Math.atan2(q3[2], q3[1]) * 180 / Math.PI : -100) + 5)) * Math.PI / 180, L2 = 0.56 - 0.24 * s + (0.18 + 0.03 * s) * t, C2 = (0.045 + 0.095 * s) * (1 - 0.22 * t);
       return toHex(rvRGB(L2, C2 * Math.cos(hp), C2 * Math.sin(hp))); }
-    return toHex(rvRGB(L, C * Math.cos(H), C * Math.sin(H))); }) + '<!--/uwfl-->'; }
+    return toHex(rvRGB(L, C * Math.cos(H), C * Math.sin(H))); }) + '<'+'!--/uwfl--'+'>'; }
 
 function eauSh() { return EAUW() ? 0 : 1; }
 function eauRefl(sv, inner, yTop, len, a) { const N = V.theme === 'N', id = sv.u('w'), L2 = len * 0.82;
   sv.defs.push(`<filter id="${id}" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.011 0.085" numOctaves="2" seed="11" result="n"/><feColorMatrix in="n" type="matrix" values="1 0 0 0 0  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 1" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="${N ? 11 : 9}" xChannelSelector="R" yChannelSelector="G" result="d"/><feGaussianBlur in="d" stdDeviation="${N ? 1.5 : 2.1}"/></filter>`);
   const m = sv.mask(`<rect x="-9999" y="${F(yTop)}" width="29999" height="${F(L2)}" fill="${sv.lin(0, yTop, 0, yTop + L2, [[0, '#fff', 0.9], [0.45, '#fff', 0.42], [1, '#fff', 0]])}"/>`);
   return `<g mask="${m}" opacity="${F2(a * (N ? 0.72 : 0.5))}"><g filter="url(#${id})">${inner}</g></g>`; }
-function eauCard(c, html) { if (c.pre || c.id === 'haze' || c.id === 'shaft' || c.id === 'tfl' || c.id === 'prism') return html; const q = eauQ(c.id), T = eauT(V.theme, q[0], q[1], q[2]), a = html.indexOf('<!--uwfl-->'), b = a < 0 ? -1 : html.indexOf('<!--/uwfl-->', a);
+function eauCard(c, html) { if (c.pre || c.id === 'haze' || c.id === 'shaft' || c.id === 'tfl' || c.id === 'prism') return html; const q = eauQ(c.id), T = eauT(V.theme, q[0], q[1], q[2]), a = html.indexOf('<'+'!--uwfl--'+'>'), b = a < 0 ? -1 : html.indexOf('<'+'!--/uwfl--'+'>', a);
   if (b < 0) return recolor(html, T);
-  return recolor(html.slice(0, a) + '<!--uwflx-->' + html.slice(b + 12), T).replace('<!--uwflx-->', () => html.slice(a, b + 12)); }
+  return recolor(html.slice(0, a) + '<'+'!--uwflx--'+'>' + html.slice(b + 12), T).replace('<'+'!--uwflx--'+'>', () => html.slice(a, b + 12)); }
 
 const EAU_D = null;
 
