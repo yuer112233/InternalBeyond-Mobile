@@ -5,7 +5,7 @@
        导致服务端已更新、手机上却永远跑旧代码（生图补丁失效即由此而来）。
    v5：文档窗口 20s → 45s（手机网络下 7.7MB 常来不及），并升缓存版本号，activate 时清掉旧缓存，
        这样即使超时也不会再静默回退到上一版 HTML（会明确显示「暂时加载不上」而不是跑旧代码）。 */
-const IB_CACHE='ib-cache-v7';
+const IB_CACHE='ib-cache-v8';
 const NAV_TIMEOUT=45000,ASSET_TIMEOUT=9000;
 self.addEventListener('install',function(){self.skipWaiting()});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==IB_CACHE}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});
