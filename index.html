@@ -4532,7 +4532,7 @@ window._ibSplashRun();
       </div>
       <div class="g-sec">
         <div class="g-name">Deco — 装饰小组件</div>
-        <p>纯装饰的小摆件，在 Visual → Deco 添加与管理，最多 12 枚：拍立得、胶片条、贴图、字牌、头像牌、心语签与极光等八款。</p>
+         <p>纯装饰的小摆件，在 Visual → Deco 添加与管理，最多 24 枚：原有九款，外加十款家装件（暖墙纸 / 夕照光斑 / 木搁板 / 地毯 / 软木墙 / 干花瓶 / 相框墙 / 冰箱贴 / 灯串 / 贴纸角），按背景（管光）、家具（管木布）、摆件（管痕迹）、前景（管会动的）四层分别开关与限数；玄关双人位与五套装修预设见 Home 一节。</p>
         <p>尺寸分 <strong>1/3 宽</strong>（一行三枚）、<strong>半宽</strong>与<strong>整行</strong>三档；编辑器顶部有实时预览台，改款式、换图、换字都即时可见。装饰件与图标挂件同场参与拖排与自动装页；经典滚动模式下则沿用「第 2/3 页专放装饰件」的老规矩。</p>
       </div>
       <div class="g-sec">
@@ -5140,6 +5140,7 @@ self.addEventListener(&#x27;fetch&#x27;,function(e){
       <div class="g-sec">
         <div class="g-name">Deco — 装饰小组件</div>
         <p>纯装饰、没有任何功能的小摆件，在 Visual → Deco 添加与管理，最多 12 枚，随备份同步两端。八款可选：<strong>拍立得</strong>（单图＋手写标注）、<strong>叠拍立得</strong>（1–3 张照片错落叠放）、<strong>胶片条</strong>（2–4 张照片入格的负片条）、<strong>贴图</strong>（透明 PNG 效果最佳）、<strong>字牌</strong>（流光大字）、<strong>头像牌</strong>（自己 / 好友 / 双人三种，双人款中间的心会跳，头像跟随 Space 与好友配置实时变化）、<strong>心语签</strong>（玻璃药丸里的一句话）与<strong>极光</strong>。</p>
+        <p><strong>家装件与四层</strong>：暖墙纸、夕照光斑归背景层（管光），木搁板、地毯、软木墙归家具层（管木布），干花瓶、相框墙、冰箱贴归摆件层（管痕迹），灯串、贴纸角、极光归前景层（只有这一层会动）。Visual → Home → 装修里可分别开关四层、选午后客厅 / 花房 / 夜灯 / 暖木小屋 / 奶油五套预设、调摆件上限、一键「摆一摆」。Desk 首屏另有玄关双人位：双人名片与相伴天数、相遇木牌、TA 最近写的便笺、相册最近一张图，都读已有数据、随备份同步。也可以直接让水水「把家装成花房」「灯串打开」「摆件多一点」「玄关收起来」，改完逐条回显、可撤销；关掉 Visual → Home 的暖光家装开关，整套家装收起、回到原来的冷蓝玻璃。</p>
         <p>尺寸分 <strong>1/3 宽</strong>（一行三枚）、<strong>半宽</strong>与<strong>整行</strong>三档；编辑器顶部有实时预览台，改款式、换图、换字都即时可见。装饰件与图标挂件同场参与拖排与自动装页；经典滚动模式下则沿用「第 2/3 页专放装饰件」的老规矩。</p>
       </div>
       <div class="g-sec">
@@ -5804,7 +5805,7 @@ self.addEventListener(&#x27;fetch&#x27;,function(e){
           <div class="uvseg" id="vz-dkpg"><button data-v="">1 页</button><button data-v="2">2 页</button><button data-v="3">3 页</button></div></div>
         <div id="deco-list" style="margin-top:6px"></div>
         <div class="uvrow last" style="margin-top:8px"><button class="btn wide" id="deco-add">＋ 添加装饰组件</button></div>
-        <p class="hint" style="margin:10px 0 0">纯装饰的小组件，八款可选、最多 12 枚，三档尺寸；长按拖动排序，图片随备份同步两端。</p>
+        <p class="hint" style="margin:10px 0 0">纯装饰的小组件，十九款可选、最多 24 枚，三档尺寸、四层家装；长按拖动排序，图片随备份同步两端。</p>
       </div>
       </div>
       <div class="set-card">
@@ -7336,6 +7337,16 @@ function _mpNorm(m){
   if(!Array.isArray(m.mcp.servers))m.mcp.servers=[];
   if(!m.profile)m.profile={};
   if(!m.lock)m.lock={on:true};else if(typeof m.lock.on!=='boolean')m.lock.on=true;/* v101-m：旧记录没有 lock 字段时按新默认开启；显式 false 保留 */
+  if(!m.ui)m.ui={};if(typeof m.ui.homeWarm!=='boolean')m.ui.homeWarm=true;/* 暖光家装默认开，显式 false 才关；常驻设置表让水水能改、能撤销 */
+  if(!m.home)m.home={};var _h=m.home;/* 家装配置层：标量进设置表供水水改，items 是装饰件实例（数组不进表） */
+  if(typeof _h.on!=='boolean')_h.on=true;
+  if(typeof _h.style!=='string')_h.style='';/* 空=午后客厅 / 花房 / 夜灯 / 暖木 / 奶油 */
+  if(typeof _h.paper!=='boolean')_h.paper=true;/* 背景层：墙纸与光 */
+  if(typeof _h.wood!=='boolean')_h.wood=true;/* 家具层：木与布 */
+  if(typeof _h.trinket!=='boolean')_h.trinket=true;/* 摆件层：生活痕迹 */
+  if(typeof _h.front!=='boolean')_h.front=true;/* 前景层：会动的东西 */
+  if(typeof _h.cap!=='number')_h.cap=8;/* 摆件数量上限（摆件层） */
+  if(!Array.isArray(_h.items))_h.items=[];/* 预留：家装件实例，随备份走 */
   m.id='mobilePrefs';
   return m;
 }
@@ -7759,7 +7770,11 @@ async function _vzSync(){await loadMP();
 }
 
 function _ddList(){return (_mp&&Array.isArray(_mp.deskDeco))?_mp.deskDeco:[]}
-var _DD_KIND={polaroid:'拍立得',pmulti:'叠拍立得',film:'胶片条',sticker:'贴图',text:'字牌',avatar:'头像牌',badge:'心语签',aurora:'极光',card:'名片卡'};
+var _DD_KIND={polaroid:'拍立得',pmulti:'叠拍立得',film:'胶片条',sticker:'贴图',text:'字牌',avatar:'头像牌',badge:'心语签',aurora:'极光',card:'名片卡',wallpaper:'暖墙纸',sunlight:'夕照光斑',shelf:'木搁板',rug:'地毯',cork:'软木墙',vase:'干花瓶',frames:'相框墙',memo:'冰箱贴',lights:'灯串',corner:'贴纸角'};/* 家装件：前 9 款是原有装饰，后 10 款按背景/家具/摆件/前景四层归位 */
+var _DD_LAYER={wallpaper:1,sunlight:1,shelf:2,rug:2,cork:2,vase:3,frames:3,memo:3,lights:4,corner:4,aurora:4};
+var _DD_LAYER_NAME={1:'背景 · 光与墙',2:'家具 · 木与布',3:'摆件 · 生活痕迹',4:'前景 · 会动的'};
+function _ddLayer(d){return _DD_LAYER[d&&d.kind]||3}
+function _ddQuota(l){var c=((typeof _mp!=='undefined'&&_mp&&_mp.home&&_mp.home.cap)||8);return l===1?2:(l===2?3:(l===4?3:Math.max(4,Math.min(16,c))))}
 var _DD_MAXIMG={polaroid:1,sticker:1,pmulti:3,film:4};
 var _DDP_POSE=[[[0,0,0]],[[-6,-9,-4],[5,9,5]],[[-8,-13,-6],[7,12,-2],[-2,1,7]]];/* 叠拍立得 1/2/3 张的错落姿势：[旋转deg,横移%,纵移%] */
 function _ddImgs(d){var a=Array.isArray(d.imgs)?d.imgs.filter(Boolean):[];if(!a.length&&d.img)a=[d.img];return a}
@@ -7807,6 +7822,17 @@ function _ddHtml(d){
     h3+='</div>';if(d.text)h3+='<div class="ddav-cap">'+esc(d.text)+'</div>';return h3}
   if(d.kind==='card')return _ddCardHtml(d);
   if(d.kind==='badge')return '<div class="ddb"><i>✦</i><span>'+esc(d.text||'✦')+'</span></div>';
+  /* 家装件：全用内联结构 + CSS 画，零新增请求；只有前景层允许动 */
+  if(d.kind==='wallpaper')return '<div class="hd-wall"><i></i><i></i><i></i><span>✿</span><b>our home</b></div>';
+  if(d.kind==='sunlight')return '<div class="hd-sun"><i></i><i></i><span>afternoon</span></div>';
+  if(d.kind==='shelf')return '<div class="hd-shelf"><i></i><i></i><i></i><b></b><span>a shelf of little things</span></div>';
+  if(d.kind==='rug')return '<div class="hd-rug"><i></i><i></i><i></i><span>wipe your feet, stay a while</span></div>';
+  if(d.kind==='cork')return '<div class="hd-cork"><i></i><i></i><i></i><b></b></div>';
+  if(d.kind==='vase')return '<div class="hd-vase"><span class="hd-v"></span><i class="hd-f f1"></i><i class="hd-f f2"></i><i class="hd-f f3"></i><b>dried flowers</b></div>';
+  if(d.kind==='frames')return '<div class="hd-frames"><i></i><i></i><i></i><span>the two of us</span></div>';
+  if(d.kind==='memo')return '<div class="hd-memo"><b></b><span>'+esc(d.text||'记得吃饭')+'</span><i>from TA</i></div>';
+  if(d.kind==='lights')return '<div class="hd-lights"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b>✧</b></div>';
+  if(d.kind==='corner')return '<div class="hd-corner"><i>♥</i><i>✿</i><span>little things</span></div>';
   return '<i class="dd-au a1"></i><i class="dd-au a2"></i><i class="dd-au a3"></i><span class="dd-au-star s1"></span><span class="dd-au-star s2"></span><span class="dd-au-star s3"></span>';
 }
 function _ddPager(pages){/* 经典滚动模式的 1–3 页壳（v128 原样）；分页桌面壳在场时不越界 */
@@ -7853,6 +7879,7 @@ function _dkSpan(el){
   if(dk==='cal')return [12,2];
   if(dk==='music')return B.contains('vzm-mini')?[3,1]:(B.contains('vzm-half')?[6,2]:[12,2]);
   if(dk==='meet')return [12,3];
+  if(dk==='porch')return [12,2];/* 玄关双人位：整行、两格高，跟英雄区一起钉在首屏 */
   if(dk==='notes')return B.contains('vzn-full')?[12,2]:(B.contains('vzn-low')?[6,1]:[6,2]);
   if(dk==='sched')return B.contains('vzs-full')?[12,2]:(B.contains('vzs-low')?[6,1]:[6,2]);
   if(dk==='score')return B.contains('vzsc-full')?[12,2]:(B.contains('vzsc-low')?[6,1]:[6,2]);/* 手机端 v701：琴谱小组件三种尺寸（同便笺、日程） */
@@ -7962,12 +7989,12 @@ function _dkOsFlow(){
     var pages;
     (function(){
       var isIco=function(el){return String(el.dataset.dk||'').indexOf('app:')===0};
-      var pinKinds={hero:1,clock:1,cal:1,music:1};
+      var pinKinds={hero:1,porch:1,clock:1,cal:1,music:1};
       var pgMap=(_mp&&_mp.desk&&_mp.desk.pages)||{};
       var hs=getComputedStyle(host),gw=Math.max(240,host.clientWidth-(parseFloat(hs.paddingLeft)||0)-(parseFloat(hs.paddingRight)||0)),cg=parseFloat(hs.columnGap)||9;
       var cellW=(gw-cg*3)/4,rg=Math.round(Math.max(8,Math.min(12,cellW*0.11))),avail=budget-padV;
       var ROW=Math.max(76,Math.min(86,Math.round(cellW*0.92))),U0=(ROW-rg)/2,SOFTU=(60-rg)/2;
-      var BC=document.body.classList,ADP={hero:1,cal:1,meet:1,quota:1,tk:1};/* v380-p：Token 仪表盘也按内容高占格（原来固定 4 格，三行内容放不下就被裁） */
+      var BC=document.body.classList,ADP={hero:1,porch:1,cal:1,meet:1,quota:1,tk:1};/* v380-p：Token 仪表盘也按内容高占格（原来固定 4 格，三行内容放不下就被裁） */
       var adp=function(el){var k=String(el.dataset.dk||'');return !!ADP[k]||(k==='music'&&!BC.contains('vzm-half')&&!BC.contains('vzm-mini'))};
       var base=live.map(function(el){var s=_dkSpan(el);return [Math.max(1,Math.min(12,s[0])),Math.max(1,(s[1]|0)*2)]});
       host.style.gridTemplateRows='';host.style.gridAutoRows='';
@@ -8171,6 +8198,7 @@ function _deskDecoDraw(){
       var inner=_ddHtml(d);
       if(!el){el=document.createElement('div');el.setAttribute('data-dk','deco:'+d.id);host1.appendChild(el)}
       if(el.className!==cls)el.className=cls;
+      el.setAttribute('data-layer',_ddLayer(d));
       if(el._ddh!==inner){el.innerHTML=inner;el._ddh=inner}
       el.removeAttribute('data-ddpg');
     });
@@ -8191,6 +8219,7 @@ function _deskDecoDraw(){
       var inner=_ddHtml(d);
       if(!el){el=document.createElement('div');el.setAttribute('data-dk','deco:'+d.id);el.setAttribute('data-ddpg','p'+pg);host.appendChild(el)}
       if(el.className!==cls)el.className=cls;
+      el.setAttribute('data-layer',_ddLayer(d));
       if(el._ddh!==inner){el.innerHTML=inner;el._ddh=inner}
     });
   }
@@ -8206,10 +8235,10 @@ function _ddListDraw(){
     var row=document.createElement('div');row.className='dd-row';
     var th=document.createElement('span');th.className='dd-th';
     var im=_ddImgs(d)[0]||'';
-    if(im)th.style.backgroundImage='url("'+im+'")';else th.textContent={polaroid:'▣',pmulti:'❏',film:'▤',sticker:'✿',text:'字',avatar:'☺',badge:'✦',aurora:'☄',card:'♡'}[d.kind]||'✦';
+    if(im)th.style.backgroundImage='url("'+im+'")';else th.textContent={polaroid:'▣',pmulti:'❏',film:'▤',sticker:'✿',text:'字',avatar:'☺',badge:'✦',aurora:'☄',card:'♡',wallpaper:'▥',sunlight:'☀',shelf:'⌁',rug:'▩',cork:'▦',vase:'⚘',frames:'❐',memo:'✎',lights:'✧',corner:'❥'}[d.kind]||'✦';
     row.appendChild(th);
     var sz={third:'1/3 宽',half:'半宽',full:'整行'}[d.size]||'半宽';
-    var nm=document.createElement('span');nm.textContent=(_DD_KIND[d.kind]||d.kind)+(d.text?' · '+String(d.text).slice(0,8):'')+' · '+sz+((!os&&pages>1)?('（第 '+(d.page||1)+' 页）'):'');row.appendChild(nm);
+    var nm=document.createElement('span');nm.textContent=(_DD_KIND[d.kind]||d.kind)+(d.text?' · '+String(d.text).slice(0,8):'')+' · '+sz+(_DD_LAYER[d.kind]?(' · '+_DD_LAYER_NAME[_DD_LAYER[d.kind]]):'')+((!os&&pages>1)?('（第 '+(d.page||1)+' 页）'):'');row.appendChild(nm);
     var ed=document.createElement('span');ed.className='dd-op';ed.textContent='编辑';ed.addEventListener('click',function(){_ddSheet(d)});row.appendChild(ed);
     var del=document.createElement('span');del.className='dd-op del';del.textContent='删除';
     del.addEventListener('click',async function(){
@@ -8227,7 +8256,7 @@ function _ddSheet(ed,draft){
   if(!Array.isArray(d.imgs))d.imgs=_ddImgs(d);
   var isOS=_dkOsOn();var pages=parseInt(_mp&&_mp.ui&&_mp.ui.deskPages)||1;
   var maxImg=_DD_MAXIMG[d.kind]||0;
-  var needTx=(d.kind==='polaroid'||d.kind==='text'||d.kind==='avatar'||d.kind==='badge');
+  var needTx=(d.kind==='polaroid'||d.kind==='text'||d.kind==='avatar'||d.kind==='badge'||d.kind==='memo');
   var ov=document.createElement('div');ov.id='ib-dd-ov';ov.className='ib-ov2';
   function segH(id,items,cur){var h='<div class="ov2-seg">';items.forEach(function(p){h+='<button data-seg="'+id+':'+p[0]+'"'+(String(cur)===String(p[0])?' class="on"':'')+'>'+p[1]+'</button>'});return h+'</div>'}
   function thumbsH(){var h='<div class="ov2-thumbs">';d.imgs.slice(0,maxImg).forEach(function(u,i){h+='<span class="ov2-th" style="background-image:url(&quot;'+u+'&quot;)"><b data-di="'+i+'">✕</b></span>'});if(d.imgs.length<maxImg)h+='<span class="ov2-th add" id="dd-pick">＋</span>';return h+'</div>'}
@@ -8238,11 +8267,11 @@ function _ddSheet(ed,draft){
     if(!op)op='<option value="">（还没有好友配置）</option>';
     frSel='<div class="ov2-sel" style="margin-top:8px"'+(d.who==='me'?' hidden':'')+'><select id="dd-fid">'+op+'</select></div>';
   }
-  var txPh=d.kind==='text'?'例如：慢慢来，比较快':(d.kind==='badge'?'一句想常看见的话':(d.kind==='avatar'?'头像下的小注（可留空）':'一句备注（可留空）'));
+  var txPh=d.kind==='text'?'例如：慢慢来，比较快':(d.kind==='badge'?'一句想常看见的话':(d.kind==='memo'?'冰箱贴上那句话（可留空）':(d.kind==='avatar'?'头像下的小注（可留空）':'一句备注（可留空）')));
   ov.innerHTML='<div class="ov2-head"><div class="ov2-tt">'+(ed?'编辑装饰件':'添加装饰件')+'<small>纯装饰 · 随备份同步两端</small></div><button class="ov2-x" id="dd-x">✕</button></div>'
    +'<div class="ov2-body">'
    +'<div class="ov2-lab">实时预览<small>'+(_DD_KIND[d.kind]||'')+'</small></div><div class="ov2-stage" data-sz="'+(d.size||'half')+'" id="dd-stage"></div>'
-   +'<div class="ov2-lab">款式</div><div class="ov2-card">'+segH('kind',[['polaroid','拍立得'],['pmulti','叠拍立得'],['film','胶片条'],['sticker','贴图'],['text','字牌'],['avatar','头像牌'],['badge','心语签'],['aurora','极光'],['card','名片卡']],d.kind)+'</div>'
+   +'<div class="ov2-lab">款式<small>19 款 · 四层家装</small></div><div class="ov2-card">'+segH('kind',[['polaroid','拍立得'],['pmulti','叠拍立得'],['film','胶片条'],['sticker','贴图'],['text','字牌'],['avatar','头像牌'],['badge','心语签'],['aurora','极光'],['card','名片卡'],['wallpaper','暖墙纸'],['sunlight','夕照光斑'],['shelf','木搁板'],['rug','地毯'],['cork','软木墙'],['vase','干花瓶'],['frames','相框墙'],['memo','冰箱贴'],['lights','灯串'],['corner','贴纸角']],d.kind)+'<div class="ov2-hint">后十款是家装件：墙纸与夕照归背景层（管光），搁板 / 地毯 / 软木墙归家具层（管木布），干花瓶 / 相框墙 / 冰箱贴归摆件层（管痕迹），灯串 / 贴纸角 / 极光归前景层（只有这一层会动）。四层在 Visual → Home → 装修里分别开关与限数。</div></div>'
    +(maxImg?'<div class="ov2-lab">'+(d.kind==='sticker'?'贴图图片':'照片')+'<small>'+(maxImg>1?('最多 '+maxImg+' 张'):'1 张')+'</small></div><div class="ov2-card">'+thumbsH()+'<div class="ov2-hint">'+(d.kind==='sticker'?'透明 PNG 效果最佳。':(d.kind==='film'?'2–4 张，按选择顺序入格。':'多张时自动摆出错落造型。'))+'</div><input type="file" id="dd-file" accept="image/*" style="display:none"'+(maxImg>1?' multiple':'')+'></div>':'')
    +(d.kind==='card'?'<div class="ov2-lab">内容来源</div><div class="ov2-card"><div class="ov2-hint">背景图、头像、昵称、签名与自定义文字都读 Space 页，在 Space 改了这里跟着变；暗色主题下优先用 Space 的暗色背景与暗色头像（没设时用明亮那套）。签名或自定义文字没写的那一行不占位，其余自动居中。</div></div>':'')
    +(d.kind==='avatar'?'<div class="ov2-lab">头像来源</div><div class="ov2-card">'+segH('who',[['me','自己'],['friend','好友'],['duo','双人 ♥']],d.who||'duo')+frSel+'<div class="ov2-hint">读 Space 头像与好友配置头像，换头像会跟着变；双人款中间的心会跳。</div></div>':'')
@@ -8281,8 +8310,10 @@ function _ddSheet(ed,draft){
       d.img=d.imgs[0]||'';if(d.kind==='card')d.size='full';
       (async function(){
         await loadMP();var arr=_ddList().filter(function(x){return x.id!==d.id});
-        if(!ed&&arr.length>=12){toast('最多 12 枚装饰件，先删掉一枚');return}
-        arr.push(d);_mp.deskDeco=arr;await saveMP();
+         if(!ed){var _ly=_ddLayer(d),_qn=_ddQuota(_ly),_n=arr.filter(function(x){return _ddLayer(x)===_ly}).length;
+           if(arr.length>=24){toast('最多 24 枚装饰件，先删掉一枚');return}
+           if(_n>=_qn){toast((_DD_LAYER_NAME[_ly]||'这一层')+'最多 '+_qn+' 枚，先在装修里调上限或删掉一枚');return}}
+         arr.push(d);_mp.deskDeco=arr;await saveMP();
         ov.remove();_deskDecoDraw();_ddListDraw();toast(ed?'装饰件已更新':'装饰件已添加');
       })();
       return}
@@ -22601,7 +22632,7 @@ async function _bxVisSheet(mode,curList,cb){
 }
 (function(){var ok=$('bxvis-ok');if(ok)ok.addEventListener('click',function(){var f=_bxVisCb;_bxVisCb=null;closeSheets();if(f)f()})})();
 
-var DK_NAMES={hero:'时钟英雄区',meet:'相遇卡','app:fav':'收藏夹','app:chat':'对话','app:letters':'信箱','app:memory':'记忆库','app:blog':'日志','app:icode':'工作区','app:data':'数据','app:visual':'视觉','app:guide':'说明书','app:beyond':'社交圈'/* v142-p：#5 */,tk:'Token 仪表盘'/* v142-p：#3 */,cal:'月历',notes:'便笺',sched:'日程',score:'琴谱',music:'音乐挂件',clock:'时钟','app:player':'音乐','app:calendar':'日程表','app:set':'设置','app:diy':'扩展服务','app:friends':'好友','app:space':'名片','app:store':'应用'};/* v136-p：③三枚新图标 *//* v127-p：+第 12 枚「设置」图标 *//* v91-m：音乐挂件与音乐 App 图标区分命名 *//* v90-m：+时钟挂件 */
+var DK_NAMES={hero:'时钟英雄区',porch:'玄关双人位',meet:'相遇卡','app:fav':'收藏夹','app:chat':'对话','app:letters':'信箱','app:memory':'记忆库','app:blog':'日志','app:icode':'工作区','app:data':'数据','app:visual':'视觉','app:guide':'说明书','app:beyond':'社交圈'/* v142-p：#5 */,tk:'Token 仪表盘'/* v142-p：#3 */,cal:'月历',notes:'便笺',sched:'日程',score:'琴谱',music:'音乐挂件',clock:'时钟','app:player':'音乐','app:calendar':'日程表','app:set':'设置','app:diy':'扩展服务','app:friends':'好友','app:space':'名片','app:store':'应用'};/* v136-p：③三枚新图标 *//* v127-p：+第 12 枚「设置」图标 *//* v91-m：音乐挂件与音乐 App 图标区分命名 *//* v90-m：+时钟挂件 */
 function _dkEls(){return Array.prototype.slice.call(document.querySelectorAll('#sec-profile-cal .sb-desk>[data-dk]'))}/* v127-p：分页桌面下条目散在多张 .sb-desk 网格里，按分区圈选 */
 async function deskApplyLayout(){
   await loadMP();var d=_mp.desk||{};
@@ -22609,7 +22640,7 @@ async function deskApplyLayout(){
   var hidden=Array.isArray(d.hidden)?d.hidden:[];
   var els=_dkEls();var domKeys=els.map(function(e){return e.dataset.dk});
   order=order.filter(function(k){return domKeys.indexOf(k)!==-1});
-  if(!order.length){['hero','app:chat','app:memory','app:beyond','app:letters','app:blog','app:calendar','app:player','app:guide','cal','music','meet','app:space','app:friends','app:call','app:set','app:store','app:x:coread','app:x:cinema','app:fav','app:icode','app:diy','app:data','app:visual','notes','sched','score'].forEach(function(k){if(domKeys.indexOf(k)!==-1)order.push(k)})}/* v189-p：没有保存过布局时，首页先放导航抽屉里没有的功能图标 */
+  if(!order.length){['hero','porch','app:chat','app:memory','app:beyond','app:letters','app:blog','app:calendar','app:player','app:guide','cal','music','meet','app:space','app:friends','app:call','app:set','app:store','app:x:coread','app:x:cinema','app:fav','app:icode','app:diy','app:data','app:visual','notes','sched','score'].forEach(function(k){if(domKeys.indexOf(k)!==-1)order.push(k)})}/* v189-p：没有保存过布局时，首页先放导航抽屉里没有的功能图标 */
   domKeys.forEach(function(k){if(order.indexOf(k)===-1)order.push(k)});
   els.forEach(function(el){var k=el.dataset.dk;el.style.order=order.indexOf(k);el.classList.toggle('dk-hidden',hidden.indexOf(k)!==-1)});
   try{if(typeof _dkOsFlow==='function')_dkOsFlow()}catch(e9){}/* v127-p：排序/显隐落定后铺页 */
@@ -39512,7 +39543,7 @@ function cfgList(){return (typeof _cfgs!=='undefined'&&Array.isArray(_cfgs))?_cf
 function cfgOf(){var id=hp().api,l=cfgList();return l.filter(function(x){return x.id===id})[0]||l[0]||null}
 function cfgLabel(c){try{return c?(typeof cfgName==='function'?cfgName(c):(c.name||c.model||c.id)):''}catch(e){return (c&&(c.name||c.id))||''}}
 /* ── 设置表：从 mobilePrefs 自动遍历，密钥 / 图片 / 长串一律不进表 ── */
-var LABEL={'ui.reduce':'减少动效（低配机模式：玻璃改实色、动画归零）','ui.shrine':'开屏样式：空=开（圣殿长廊） / false=关（壁纸加进度条）','ui.fx':'特效质量：空=高 / mid=中（气泡去毛玻璃、发光、投影）；要「低」就把 ui.reduce 打开','ui.fs':'全站字号倍率（1 为默认）','ui.miniPw':'迷你播放器悬浮窗','ui.bubStyle':'气泡款式：空=默认 / glass 液态玻璃 / frostw 磨砂白 / frostb 磨砂黑 / gray 磨砂灰','ui.bubTx':'气泡文字色：空=自动 / light 浅 / dark 深','ui.icoStyle':'桌面图标材质：空=液态玻璃 / frost / ink / brick','ui.wgStyle':'桌面挂件材质：空=默认 / glass / frost / ink','ui.deskLayout':'桌面布局：空=分页 / classic 经典滚动','ui.heroSt':'桌面英雄区款式','ui.zcNav':'导航区文字色：空 / light / dark','ui.zcDesk':'桌面文字色：空 / light / dark','ui.zcChat':'聊天区文字色：空 / light / dark','ui.zcBlog':'Blog 文字色：空 / light / dark','ui.zcIcon':'图标文字色：空 / light / dark','helper.api':'小助手的执笔 API（配置 id）','helper.floatOn':'水水悬浮助手：开＝桌面常驻一枚可拖动的悬浮水水（聊天时自动缩成贴边小点），关＝隐藏（GUIDE → 小助手里可再打开，或让水水把它打开）','local.ib_reduce':'减少动效（与 ui.reduce 同一开关）','local.ib_wsFineTools':'精细文件工具（ICode）','local.ib_fileCap':'附件正文上限：15000 / 100000 / 1000000','local.ib_sysSplit':'提示缓存拆块：记忆档案核心单独一块（关掉＝退回单块，档案位置不变）','chat.bubbleSplit':'分段对话（口语叫「气泡分段」「拆气泡」）：TA 回复按行拆成多个气泡连发，长行按句子拆；代码块 / 表格 / 列表 / 引用各自一个气泡，指令和表情包在原位置单独出现。这是显示方式，不改发送内容','chat.burst':'连发（口语叫「连发」「先别回」「攒着一起说」）：开着时用户发消息 TA 先不回复，可以连发多条；用户发完后输入框空着时点发送键，TA 把几条一起看完回复一次。语音消息和通话不受影响','chat.mdMode':'聊天排版：full 全部渲染 / clean 排版净化 / none 不处理','chat.askCards':'选项卡：TA 给出的选择题出成可点的选项卡','out.maxContinues':'自动续写轮数（0 关闭，默认 3）','out.maxTokens':'单次输出上限 token（0＝自动顶格）','out.toolRounds':'工具连续调用轮数（0 关闭续答，默认 2）','out.btCap':'蓝牙每回复调用上限（0 不限，默认 4）','out.wsRounds':'ICode 工作区任务连续轮数（默认 3）','perms.geo':'读取定位','perms.wx':'读取天气','perms.phone':'查看手机状态','perms.city':'手动城市（定位兜底）','presence.hbOn':'定时推送总开关','ui.txColor':'全站文字颜色：空＝主题默认 / dark 黑 / light 白 / #rrggbb 自定义','ui.txShadow':'文字投影','ui.chatFont':'聊天正文字体：空＝跟随全站 / serif 衬线','ui.accColor':'强调色一键换色（空＝默认蓝）','ui.bigTouch':'触控目标放大','ui.blurPx':'玻璃模糊强度 px（默认 20）','ui.bgBlur':'背景图模糊 px（网站背景，默认与自定义都吃；聊天背景没单独设时也跟它）','ui.cvBgBlur':'聊天背景模糊 px（空＝跟背景图模糊）','ui.pgBgBlur':'界面背景模糊 px（空＝跟背景图模糊；界面背景用在 Desk、Space 以外的页面）','ui.drawerAlpha':'导航抽屉不透明度 %','ui.inputAlpha':'聊天输入条不透明度 %','ui.lineAlpha':'卡片描边强度 %','ui.wxOn':'抽屉天气显示','ui.chatFs':'对话文字大小倍率（0.85-1.25，1 为默认）','ui.uiScale':'界面整体大小倍率（0.9-1.1，1 为默认）','ui.panelAlpha':'面板玻璃不透明度 %（40-160，100 为默认）','ui.scrimAlpha':'背景遮罩不透明度 %（40-160，100 为默认）','ui.glassBase':'玻璃底色：空=主题默认 / w 白 / b 黑','ui.scrimColor':'背景遮罩颜色（空＝主题默认）','ui.gz.top':'顶栏玻璃底色（空＝主题默认，#rrggbb）','ui.cardShadow':'卡片投影（开＝站内卡片玻璃带投影，明暗各一套）','ui.scrollColor':'全站滚动条与滑杆颜色：滚动条滑块、设置里各滑杆的填充条与拇指描边（空＝主题默认，#rrggbb）','ui.envColor':'信箱信封颜色——封面、折线、封蜡与邮编格一起，就是选的那个颜色本身，地址文字按深浅自动换（空＝主题默认，#rrggbb）','pay.cardColor':'Wallet Card 卡面配色（空＝默认，#rrggbb，明暗同一张）','ui.tz.nav':'导航抽屉文字色（空＝主题默认，#rrggbb）','ui.tz.top':'顶栏与聊天顶栏文字色（空＝主题默认，#rrggbb）','ui.tz.dock':'底栏文字色（空＝主题默认，#rrggbb）','ui.tz.desk':'桌面挂件、英雄区与桌面月历文字色（空＝主题默认，#rrggbb）','ui.tz.bmd':'Blog 标记与批注色：Blog 阅读里的标题 / 加粗 / 链接 / 引用条 / 批注划线、编号与批注条（空＝主题默认，#rrggbb）','ui.tz.ico':'桌面图标文字与图标线条色（空＝主题默认，#rrggbb）','ui.tz.moments':'社交圈动态文字色（帖头昵称 / 账号 / 相对时间与正文；空＝主题默认，#rrggbb）','ui.tz.guide':'GUIDE 页文字色（空＝主题默认，#rrggbb）','ui.tz.vcu':'我的语音条文字 / 播放键 / 声波色（含通话小条；空＝主题默认，#rrggbb）','ui.tz.vcc':'TA 的语音条文字 / 播放键 / 声波 / 心形原文键的爱心色（含通话小条；空＝主题默认，#rrggbb）','ui.tz.music':'音乐页文字色：歌名、歌手、歌词（当前句主色、其余淡一档）、时间与按钮（空＝主题默认，#rrggbb）','ui.tz.cal':'日程页（日程表）整页文字色：标题、纪念卡名字与日期、分组标、日程标题 / 标签 / 备注（设了压过卡片那一行；空＝主题默认，#rrggbb）','vidgen.on':'启用视频生成（TA 可在单聊里发视频生成标签，用户先确认）','vidgen.prov':'视频生成预设服务商：minimax 海螺 / wan 阿里万相 / seedance 即梦 / kling 可灵 / veo Google / sora OpenAI / luma / runway / custom 自定义','vidgen.ep':'视频生成 Endpoint（空＝按服务商预置）','vidgen.model':'视频生成型号（空＝按服务商预置）','vidgen.sec':'视频默认时长（秒，1–30；服务商文档外的值也照发，接口不认会报错）','vidgen.ratio':'视频画幅：16:9 / 9:16 / 1:1','vidgen.res':'视频清晰度：720p / 1080p','vidgen.cap':'每日视频上限（段，0＝不限）','vidgen.preset':'视频预设提示词（每次生成加在 TA 描述前面，最长 600 字；空＝不加）','vidgen.see':'让模型看视频（完成时抽 4 帧随下一条消息作为图片发给 TA）','vidgen.extra':'视频附加参数（JSON，合并进提交请求）','ui.tz.icosh':'桌面图标投影与光晕色：图标线条的投影与图标方块的外光晕 / 投影（空＝主题默认，#rrggbb）','ui.navIco':'导航抽屉每行左侧的图标方块（含选中那行方块的光晕）与水水入口 / 发送钮 / 快捷片的底色（空＝主题默认内置蓝，#rrggbb）','ui.navSel':'导航抽屉选中行的整行底色（空＝主题默认：明亮白玻璃、暗色淡蓝，#rrggbb）','ui.navBar':'导航抽屉选中行左缘那道竖装饰条的颜色（空＝主题默认内置蓝，#rrggbb）','ui.navFoot':'导航抽屉底部 Data / Setting 两枚按钮的底色（空＝主题默认，#rrggbb）','ui.navDisc':'导航抽屉底部两枚按钮里的圆盘底色（空＝主题默认，#rrggbb）','ui.vinylColor':'音乐页黑胶唱片的颜色：盘面按它压暗、中标按它提亮（空＝主题默认黑胶，#rrggbb）','ui.calLine':'日程页的走线与进度条：相遇纪念卡的环线与流光、头像玻璃环、纪念日液柱进度条、日程之间的分隔线（空＝主题默认，#rrggbb）','ui.deskIco':'桌面图标方块底色与投影（空＝主题默认，#rrggbb）','ui.cvhAlpha':'聊天顶栏不透明度倍数（1＝默认，0.4–1.6）','ui.cvhBlur':'聊天顶栏模糊强度 px（空＝跟随全局）','ui.feedAlpha':'社交圈动态卡不透明度倍数（1＝默认，0.4–1.6）','ui.feedBlur':'社交圈动态卡模糊强度 px（空＝不模糊，0–40）','ui.roomAlpha':'共读间与观影室背景玻璃的不透明度倍数（1＝默认，0.1–1；越小背景图透出越多）','ui.roomBlur':'共读间与观影室背景图的模糊 px（14＝默认，0–30，0＝不模糊）','ui.gz.room':'共读间与观影室的背景玻璃（铺在背景图上的那一层）；目录与设置页跟它换色调、仍不透明（空＝主题默认，#rrggbb）','ui.gz.roomBar':'共读间与观影室的栏与卡片：顶栏、纸条区与衔接条、书卡与片卡、房间里的设置卡、输入框与搜索框（空＝主题默认，#rrggbb）','ui.tz.room':'共读间与观影室的文字与图标线条色，设了就压过卡片 / 小标 / 输入框 / 按钮那几行（共读间选了纸色时书页正文跟纸色；空＝主题默认，#rrggbb）','ui.tz.line':'线条与未选中按钮色：全站分隔线与描边、未选中的分段钮与页签（空＝主题默认，#rrggbb）','ui.tz.callp':'通话色：通话页名字 / 计时 / 状态字、头像投影、声波、两侧小按钮图标、中间挂断大按钮与聊天记录里的通话卡底色（空＝主题默认，#rrggbb）','ui.tz.ttl':'页面大标题文字色（空＝主题默认，#rrggbb）','ui.tz.lab':'分区小标与说明文字色（空＝主题默认，#rrggbb）','ui.tz.card':'卡片与面板文字色（空＝主题默认，#rrggbb）','ui.tz.chat':'聊天正文文字色（空＝主题默认，#rrggbb）','ui.tz.think':'思考链文字色（空＝主题默认，#rrggbb）','ui.tz.fav':'收藏夹文字色（空＝主题默认，#rrggbb）','ui.tz.blog':'Blog 与 Markdown 正文文字色（空＝主题默认，#rrggbb）','ui.tz.beyond':'社交圈 / 记忆库 / 信箱文字色（空＝主题默认，#rrggbb）','ui.tz.btn':'按钮文字色（空＝主题默认，#rrggbb）','ui.tz.sel':'选中态（分段按钮 / 页签点选后）的字与底色（空＝主题默认，#rrggbb）','ui.tz.input':'输入框文字色（空＝主题默认，#rrggbb）','ui.gz.dock':'底栏玻璃底色（空＝主题默认，#rrggbb）','ui.gz.nav':'导航抽屉玻璃底色（空＝主题默认，#rrggbb）','ui.gz.cvh':'聊天会话顶栏玻璃底色（空＝主题默认，#rrggbb）','ui.gz.input':'聊天输入区玻璃底色（空＝主题默认，#rrggbb）','ui.gz.brv':'Blog 阅读工具条玻璃底色（空＝主题默认，#rrggbb）','ui.gz.sheet':'底部弹层玻璃底色（空＝主题默认，#rrggbb）','ui.gz.side':'侧栏面板玻璃底色（空＝主题默认，#rrggbb）','ui.gz.sub':'子页顶栏与底栏玻璃底色（空＝主题默认，#rrggbb）','ui.gz.card':'卡片 / 面板玻璃底色（空＝主题默认，#rrggbb）','ui.gz.mini':'迷你播放器玻璃底色，也管桌面音乐挂件中间的播放键（空＝主题默认，#rrggbb）','ui.gz.hero':'桌面英雄区玻璃底色','ui.gz.wg':'桌面挂件（含相遇卡）玻璃底色','ui.gz.chat':'Chat 列表面板玻璃底色','ui.gz.blog':'Blog 手账卡玻璃底色','ui.gz.beyond':'社交圈面板玻璃底色','ui.gz.mem':'记忆卡玻璃底色','ui.gz.cal':'日程表玻璃底色','ui.gz.letters':'信箱信纸玻璃底色','ui.gz.icode':'工作区（ICode）玻璃底色','ui.gz.fav':'收藏夹纸条玻璃底色','ui.gz.ov2':'设置类全屏页（通话 / 工作室）底色','ui.gz.wcal':'桌面月历圆角带玻璃底色','ui.gz.apps':'桌面 APP 页（工作室等）卡片底色；观影室归「共读间与观影室」一组','ui.gz.vbu':'我的语音条玻璃底色——语音消息胶囊与通话逐句小条；描边与播放圆钮随它派生（空＝主题默认，#rrggbb）','ui.gz.vbc':'TA 的语音条玻璃底色——语音条胶囊、外语原文小气泡与通话逐句小条；描边、播放圆钮与心形原文键（外圈、亮起时的底色）随它派生（空＝主题默认，#rrggbb）','ui.gz.field':'输入框与搜索框的底色：页顶搜索条、下拉框（聊天输入框已并进输入区那块玻璃，跟 ui.gz.input）（空＝主题默认，#rrggbb）','ui.gz.opcard':'聊天里的卡片玻璃底色——TA 的指令渲染出的指令卡（工作区 / 记忆库 / 日历 / Blog / 生图 / 视频 / 天气等）与文件卡 / 链接卡 / 选项卡 / 付款卡 / 音乐卡 / 夜曲卡，以及气泡里的引用块（只换底色）；品牌卡与失败 / 警告卡不跟（空＝主题默认，#rrggbb）','ui.gz.call':'通话页底色（自定义颜色本身；设了就以它为准、通话设置里选的预设退后；与通话设置的界面配色是同一项）','ui.callTint':'通话界面配色预设：空=跟随主题 / dusk 暮紫 / sage 雾松 / sand 暖砂 / ink 墨色；写 #rrggbb 会落到 ui.gz.call（自定义颜色本身）','ui.heroFont':'英雄区时刻字色：空=默认（玻璃字身）/ solid 实色 / accent 强调色 / clear 透明（液态玻璃：字身透出背后的壁纸）/ stroke 描边',/* v264-p：分区玻璃十一项 */'ui.szTop':'顶栏大小倍率（0.8-1.3，1 为默认；桌面各页与日程表、音乐、设置 / API 配置 / Blog 编辑器子页、通话配置的顶栏一起变）','ui.szDock':'底栏大小倍率（0.8-1.3，1 为默认）','ui.szBrv':'Blog 阅读工具条大小倍率（0.8-1.3，1 为默认）','ui.szCvh':'聊天会话顶栏大小倍率（0.8-1.3，1 为默认）','ui.szCvi':'聊天输入区大小倍率（0.8-1.3，1 为默认）','ui.wgMusic':'桌面音乐挂件尺寸：空=整行 / half 半宽 / mini 小方块','ui.wgNotes':'桌面便笺挂件尺寸：空=半宽 / low 半宽矮款 / full 整行','ui.wgSched':'桌面日程挂件尺寸：空=半宽 / low 半宽矮款 / full 整行','ui.wgScore':'桌面琴谱挂件尺寸：空=半宽 / low 半宽矮款 / full 整行','ui.wgClock':'桌面时钟挂件：空=关闭 / half 半宽 / low 半宽矮款 / full 整行','ui.wgClockSt':'时钟挂件字身：空=简约实字 / glass 玻璃字身','ui.wgTk':'Token 挂件款式：空=关闭 / ring 仪表环 / bars 七日柱 / mini 极简','ui.tone':'主题色调：空=默认蓝 / wall 随壁纸 / light 月白 / gray 石灰 / dark 墨黑 / #rrggbb 自定义（整套按这个颜色派生）','ui.heroTone':'桌面英雄区文字：空=自动 / light 浅 / dark 深','ui.deskPages':'桌面分页数','ui.lockAdapt':'锁屏随壁纸自适应','ui.thTx':'思考链正文字色：空=默认（跟随聊天区 / 全站文字色）/ light 浅 / dark 深 / gray 灰','ui.thLb':'思考链标题「Thought process」与箭头字色：空=默认 / light 浅 / dark 深 / gray 灰','ui.thLn':'思考链左侧竖线：空=默认 / light 浅 / dark 深 / acc 强调色 / hide 隐藏','ui.thFs':'思考链正文字号倍率（0.85-1.25，1 为默认）','ui.thMax':'思考链展开高度：空=默认 360px 内滚动 / tall 加高 / free 不限'};/* v258-p：思考链五项 *//* 手机端：设置表补全局聊天 / 输出与工具 / 权限 / 视觉的中文说明 */
+var LABEL={'home.on':'玄关双人位（我们的家）：开＝Desk 首屏先看到你俩的名片、相伴天数、相遇木牌、TA 的便笺与最近合照，关＝收起这一块','home.style':'家装预设：空=午后客厅 / 花房=花房 / 夜灯=夜灯 / 暖木=暖木小屋 / 奶油=奶油；说「把家装成花房」「换成夜灯」就是改这一项','home.paper':'家装 · 背景层（墙纸与光）：开＝铺暖墙纸与夕照／台灯光，关＝只留底色','home.wood':'家装 · 家具层（木与布）：开＝木搁板、地毯、软木墙','home.trinket':'家装 · 摆件层（生活痕迹）：开＝干花瓶、相框墙、冰箱贴','home.front':'家装 · 前景层（会动的东西）：开＝灯串、贴纸角、极光；减少动效时自动静止','home.cap':'摆件数量上限（摆件层最多几枚，4–16）','ui.reduce':'减少动效（低配机模式：玻璃改实色、动画归零）','ui.homeWarm':'暖光家装（我们的家）：开＝屋里的暖光、米杏暖墙与 1v1 的「我们的房间」，关＝回到原来的冷蓝玻璃；说「把家装成暖光」「关掉暖光家装」就是改这一项','ui.shrine':'开屏样式：空=开（圣殿长廊） / false=关（壁纸加进度条）','ui.fx':'特效质量：空=高 / mid=中（气泡去毛玻璃、发光、投影）；要「低」就把 ui.reduce 打开','ui.fs':'全站字号倍率（1 为默认）','ui.miniPw':'迷你播放器悬浮窗','ui.bubStyle':'气泡款式：空=默认 / glass 液态玻璃 / frostw 磨砂白 / frostb 磨砂黑 / gray 磨砂灰','ui.bubTx':'气泡文字色：空=自动 / light 浅 / dark 深','ui.icoStyle':'桌面图标材质：空=液态玻璃 / frost / ink / brick','ui.wgStyle':'桌面挂件材质：空=默认 / glass / frost / ink','ui.deskLayout':'桌面布局：空=分页 / classic 经典滚动','ui.heroSt':'桌面英雄区款式','ui.zcNav':'导航区文字色：空 / light / dark','ui.zcDesk':'桌面文字色：空 / light / dark','ui.zcChat':'聊天区文字色：空 / light / dark','ui.zcBlog':'Blog 文字色：空 / light / dark','ui.zcIcon':'图标文字色：空 / light / dark','helper.api':'小助手的执笔 API（配置 id）','helper.floatOn':'水水悬浮助手：开＝桌面常驻一枚可拖动的悬浮水水（聊天时自动缩成贴边小点），关＝隐藏（GUIDE → 小助手里可再打开，或让水水把它打开）','local.ib_reduce':'减少动效（与 ui.reduce 同一开关）','local.ib_wsFineTools':'精细文件工具（ICode）','local.ib_fileCap':'附件正文上限：15000 / 100000 / 1000000','local.ib_sysSplit':'提示缓存拆块：记忆档案核心单独一块（关掉＝退回单块，档案位置不变）','chat.bubbleSplit':'分段对话（口语叫「气泡分段」「拆气泡」）：TA 回复按行拆成多个气泡连发，长行按句子拆；代码块 / 表格 / 列表 / 引用各自一个气泡，指令和表情包在原位置单独出现。这是显示方式，不改发送内容','chat.burst':'连发（口语叫「连发」「先别回」「攒着一起说」）：开着时用户发消息 TA 先不回复，可以连发多条；用户发完后输入框空着时点发送键，TA 把几条一起看完回复一次。语音消息和通话不受影响','chat.mdMode':'聊天排版：full 全部渲染 / clean 排版净化 / none 不处理','chat.askCards':'选项卡：TA 给出的选择题出成可点的选项卡','out.maxContinues':'自动续写轮数（0 关闭，默认 3）','out.maxTokens':'单次输出上限 token（0＝自动顶格）','out.toolRounds':'工具连续调用轮数（0 关闭续答，默认 2）','out.btCap':'蓝牙每回复调用上限（0 不限，默认 4）','out.wsRounds':'ICode 工作区任务连续轮数（默认 3）','perms.geo':'读取定位','perms.wx':'读取天气','perms.phone':'查看手机状态','perms.city':'手动城市（定位兜底）','presence.hbOn':'定时推送总开关','ui.txColor':'全站文字颜色：空＝主题默认 / dark 黑 / light 白 / #rrggbb 自定义','ui.txShadow':'文字投影','ui.chatFont':'聊天正文字体：空＝跟随全站 / serif 衬线','ui.accColor':'强调色一键换色（空＝默认蓝）','ui.bigTouch':'触控目标放大','ui.blurPx':'玻璃模糊强度 px（默认 20）','ui.bgBlur':'背景图模糊 px（网站背景，默认与自定义都吃；聊天背景没单独设时也跟它）','ui.cvBgBlur':'聊天背景模糊 px（空＝跟背景图模糊）','ui.pgBgBlur':'界面背景模糊 px（空＝跟背景图模糊；界面背景用在 Desk、Space 以外的页面）','ui.drawerAlpha':'导航抽屉不透明度 %','ui.inputAlpha':'聊天输入条不透明度 %','ui.lineAlpha':'卡片描边强度 %','ui.wxOn':'抽屉天气显示','ui.chatFs':'对话文字大小倍率（0.85-1.25，1 为默认）','ui.uiScale':'界面整体大小倍率（0.9-1.1，1 为默认）','ui.panelAlpha':'面板玻璃不透明度 %（40-160，100 为默认）','ui.scrimAlpha':'背景遮罩不透明度 %（40-160，100 为默认）','ui.glassBase':'玻璃底色：空=主题默认 / w 白 / b 黑','ui.scrimColor':'背景遮罩颜色（空＝主题默认）','ui.gz.top':'顶栏玻璃底色（空＝主题默认，#rrggbb）','ui.cardShadow':'卡片投影（开＝站内卡片玻璃带投影，明暗各一套）','ui.scrollColor':'全站滚动条与滑杆颜色：滚动条滑块、设置里各滑杆的填充条与拇指描边（空＝主题默认，#rrggbb）','ui.envColor':'信箱信封颜色——封面、折线、封蜡与邮编格一起，就是选的那个颜色本身，地址文字按深浅自动换（空＝主题默认，#rrggbb）','pay.cardColor':'Wallet Card 卡面配色（空＝默认，#rrggbb，明暗同一张）','ui.tz.nav':'导航抽屉文字色（空＝主题默认，#rrggbb）','ui.tz.top':'顶栏与聊天顶栏文字色（空＝主题默认，#rrggbb）','ui.tz.dock':'底栏文字色（空＝主题默认，#rrggbb）','ui.tz.desk':'桌面挂件、英雄区与桌面月历文字色（空＝主题默认，#rrggbb）','ui.tz.bmd':'Blog 标记与批注色：Blog 阅读里的标题 / 加粗 / 链接 / 引用条 / 批注划线、编号与批注条（空＝主题默认，#rrggbb）','ui.tz.ico':'桌面图标文字与图标线条色（空＝主题默认，#rrggbb）','ui.tz.moments':'社交圈动态文字色（帖头昵称 / 账号 / 相对时间与正文；空＝主题默认，#rrggbb）','ui.tz.guide':'GUIDE 页文字色（空＝主题默认，#rrggbb）','ui.tz.vcu':'我的语音条文字 / 播放键 / 声波色（含通话小条；空＝主题默认，#rrggbb）','ui.tz.vcc':'TA 的语音条文字 / 播放键 / 声波 / 心形原文键的爱心色（含通话小条；空＝主题默认，#rrggbb）','ui.tz.music':'音乐页文字色：歌名、歌手、歌词（当前句主色、其余淡一档）、时间与按钮（空＝主题默认，#rrggbb）','ui.tz.cal':'日程页（日程表）整页文字色：标题、纪念卡名字与日期、分组标、日程标题 / 标签 / 备注（设了压过卡片那一行；空＝主题默认，#rrggbb）','vidgen.on':'启用视频生成（TA 可在单聊里发视频生成标签，用户先确认）','vidgen.prov':'视频生成预设服务商：minimax 海螺 / wan 阿里万相 / seedance 即梦 / kling 可灵 / veo Google / sora OpenAI / luma / runway / custom 自定义','vidgen.ep':'视频生成 Endpoint（空＝按服务商预置）','vidgen.model':'视频生成型号（空＝按服务商预置）','vidgen.sec':'视频默认时长（秒，1–30；服务商文档外的值也照发，接口不认会报错）','vidgen.ratio':'视频画幅：16:9 / 9:16 / 1:1','vidgen.res':'视频清晰度：720p / 1080p','vidgen.cap':'每日视频上限（段，0＝不限）','vidgen.preset':'视频预设提示词（每次生成加在 TA 描述前面，最长 600 字；空＝不加）','vidgen.see':'让模型看视频（完成时抽 4 帧随下一条消息作为图片发给 TA）','vidgen.extra':'视频附加参数（JSON，合并进提交请求）','ui.tz.icosh':'桌面图标投影与光晕色：图标线条的投影与图标方块的外光晕 / 投影（空＝主题默认，#rrggbb）','ui.navIco':'导航抽屉每行左侧的图标方块（含选中那行方块的光晕）与水水入口 / 发送钮 / 快捷片的底色（空＝主题默认内置蓝，#rrggbb）','ui.navSel':'导航抽屉选中行的整行底色（空＝主题默认：明亮白玻璃、暗色淡蓝，#rrggbb）','ui.navBar':'导航抽屉选中行左缘那道竖装饰条的颜色（空＝主题默认内置蓝，#rrggbb）','ui.navFoot':'导航抽屉底部 Data / Setting 两枚按钮的底色（空＝主题默认，#rrggbb）','ui.navDisc':'导航抽屉底部两枚按钮里的圆盘底色（空＝主题默认，#rrggbb）','ui.vinylColor':'音乐页黑胶唱片的颜色：盘面按它压暗、中标按它提亮（空＝主题默认黑胶，#rrggbb）','ui.calLine':'日程页的走线与进度条：相遇纪念卡的环线与流光、头像玻璃环、纪念日液柱进度条、日程之间的分隔线（空＝主题默认，#rrggbb）','ui.deskIco':'桌面图标方块底色与投影（空＝主题默认，#rrggbb）','ui.cvhAlpha':'聊天顶栏不透明度倍数（1＝默认，0.4–1.6）','ui.cvhBlur':'聊天顶栏模糊强度 px（空＝跟随全局）','ui.feedAlpha':'社交圈动态卡不透明度倍数（1＝默认，0.4–1.6）','ui.feedBlur':'社交圈动态卡模糊强度 px（空＝不模糊，0–40）','ui.roomAlpha':'共读间与观影室背景玻璃的不透明度倍数（1＝默认，0.1–1；越小背景图透出越多）','ui.roomBlur':'共读间与观影室背景图的模糊 px（14＝默认，0–30，0＝不模糊）','ui.gz.room':'共读间与观影室的背景玻璃（铺在背景图上的那一层）；目录与设置页跟它换色调、仍不透明（空＝主题默认，#rrggbb）','ui.gz.roomBar':'共读间与观影室的栏与卡片：顶栏、纸条区与衔接条、书卡与片卡、房间里的设置卡、输入框与搜索框（空＝主题默认，#rrggbb）','ui.tz.room':'共读间与观影室的文字与图标线条色，设了就压过卡片 / 小标 / 输入框 / 按钮那几行（共读间选了纸色时书页正文跟纸色；空＝主题默认，#rrggbb）','ui.tz.line':'线条与未选中按钮色：全站分隔线与描边、未选中的分段钮与页签（空＝主题默认，#rrggbb）','ui.tz.callp':'通话色：通话页名字 / 计时 / 状态字、头像投影、声波、两侧小按钮图标、中间挂断大按钮与聊天记录里的通话卡底色（空＝主题默认，#rrggbb）','ui.tz.ttl':'页面大标题文字色（空＝主题默认，#rrggbb）','ui.tz.lab':'分区小标与说明文字色（空＝主题默认，#rrggbb）','ui.tz.card':'卡片与面板文字色（空＝主题默认，#rrggbb）','ui.tz.chat':'聊天正文文字色（空＝主题默认，#rrggbb）','ui.tz.think':'思考链文字色（空＝主题默认，#rrggbb）','ui.tz.fav':'收藏夹文字色（空＝主题默认，#rrggbb）','ui.tz.blog':'Blog 与 Markdown 正文文字色（空＝主题默认，#rrggbb）','ui.tz.beyond':'社交圈 / 记忆库 / 信箱文字色（空＝主题默认，#rrggbb）','ui.tz.btn':'按钮文字色（空＝主题默认，#rrggbb）','ui.tz.sel':'选中态（分段按钮 / 页签点选后）的字与底色（空＝主题默认，#rrggbb）','ui.tz.input':'输入框文字色（空＝主题默认，#rrggbb）','ui.gz.dock':'底栏玻璃底色（空＝主题默认，#rrggbb）','ui.gz.nav':'导航抽屉玻璃底色（空＝主题默认，#rrggbb）','ui.gz.cvh':'聊天会话顶栏玻璃底色（空＝主题默认，#rrggbb）','ui.gz.input':'聊天输入区玻璃底色（空＝主题默认，#rrggbb）','ui.gz.brv':'Blog 阅读工具条玻璃底色（空＝主题默认，#rrggbb）','ui.gz.sheet':'底部弹层玻璃底色（空＝主题默认，#rrggbb）','ui.gz.side':'侧栏面板玻璃底色（空＝主题默认，#rrggbb）','ui.gz.sub':'子页顶栏与底栏玻璃底色（空＝主题默认，#rrggbb）','ui.gz.card':'卡片 / 面板玻璃底色（空＝主题默认，#rrggbb）','ui.gz.mini':'迷你播放器玻璃底色，也管桌面音乐挂件中间的播放键（空＝主题默认，#rrggbb）','ui.gz.hero':'桌面英雄区玻璃底色','ui.gz.wg':'桌面挂件（含相遇卡）玻璃底色','ui.gz.chat':'Chat 列表面板玻璃底色','ui.gz.blog':'Blog 手账卡玻璃底色','ui.gz.beyond':'社交圈面板玻璃底色','ui.gz.mem':'记忆卡玻璃底色','ui.gz.cal':'日程表玻璃底色','ui.gz.letters':'信箱信纸玻璃底色','ui.gz.icode':'工作区（ICode）玻璃底色','ui.gz.fav':'收藏夹纸条玻璃底色','ui.gz.ov2':'设置类全屏页（通话 / 工作室）底色','ui.gz.wcal':'桌面月历圆角带玻璃底色','ui.gz.apps':'桌面 APP 页（工作室等）卡片底色；观影室归「共读间与观影室」一组','ui.gz.vbu':'我的语音条玻璃底色——语音消息胶囊与通话逐句小条；描边与播放圆钮随它派生（空＝主题默认，#rrggbb）','ui.gz.vbc':'TA 的语音条玻璃底色——语音条胶囊、外语原文小气泡与通话逐句小条；描边、播放圆钮与心形原文键（外圈、亮起时的底色）随它派生（空＝主题默认，#rrggbb）','ui.gz.field':'输入框与搜索框的底色：页顶搜索条、下拉框（聊天输入框已并进输入区那块玻璃，跟 ui.gz.input）（空＝主题默认，#rrggbb）','ui.gz.opcard':'聊天里的卡片玻璃底色——TA 的指令渲染出的指令卡（工作区 / 记忆库 / 日历 / Blog / 生图 / 视频 / 天气等）与文件卡 / 链接卡 / 选项卡 / 付款卡 / 音乐卡 / 夜曲卡，以及气泡里的引用块（只换底色）；品牌卡与失败 / 警告卡不跟（空＝主题默认，#rrggbb）','ui.gz.call':'通话页底色（自定义颜色本身；设了就以它为准、通话设置里选的预设退后；与通话设置的界面配色是同一项）','ui.callTint':'通话界面配色预设：空=跟随主题 / dusk 暮紫 / sage 雾松 / sand 暖砂 / ink 墨色；写 #rrggbb 会落到 ui.gz.call（自定义颜色本身）','ui.heroFont':'英雄区时刻字色：空=默认（玻璃字身）/ solid 实色 / accent 强调色 / clear 透明（液态玻璃：字身透出背后的壁纸）/ stroke 描边',/* v264-p：分区玻璃十一项 */'ui.szTop':'顶栏大小倍率（0.8-1.3，1 为默认；桌面各页与日程表、音乐、设置 / API 配置 / Blog 编辑器子页、通话配置的顶栏一起变）','ui.szDock':'底栏大小倍率（0.8-1.3，1 为默认）','ui.szBrv':'Blog 阅读工具条大小倍率（0.8-1.3，1 为默认）','ui.szCvh':'聊天会话顶栏大小倍率（0.8-1.3，1 为默认）','ui.szCvi':'聊天输入区大小倍率（0.8-1.3，1 为默认）','ui.wgMusic':'桌面音乐挂件尺寸：空=整行 / half 半宽 / mini 小方块','ui.wgNotes':'桌面便笺挂件尺寸：空=半宽 / low 半宽矮款 / full 整行','ui.wgSched':'桌面日程挂件尺寸：空=半宽 / low 半宽矮款 / full 整行','ui.wgScore':'桌面琴谱挂件尺寸：空=半宽 / low 半宽矮款 / full 整行','ui.wgClock':'桌面时钟挂件：空=关闭 / half 半宽 / low 半宽矮款 / full 整行','ui.wgClockSt':'时钟挂件字身：空=简约实字 / glass 玻璃字身','ui.wgTk':'Token 挂件款式：空=关闭 / ring 仪表环 / bars 七日柱 / mini 极简','ui.tone':'主题色调：空=默认蓝 / wall 随壁纸 / light 月白 / gray 石灰 / dark 墨黑 / #rrggbb 自定义（整套按这个颜色派生）','ui.heroTone':'桌面英雄区文字：空=自动 / light 浅 / dark 深','ui.deskPages':'桌面分页数','ui.lockAdapt':'锁屏随壁纸自适应','ui.thTx':'思考链正文字色：空=默认（跟随聊天区 / 全站文字色）/ light 浅 / dark 深 / gray 灰','ui.thLb':'思考链标题「Thought process」与箭头字色：空=默认 / light 浅 / dark 深 / gray 灰','ui.thLn':'思考链左侧竖线：空=默认 / light 浅 / dark 深 / acc 强调色 / hide 隐藏','ui.thFs':'思考链正文字号倍率（0.85-1.25，1 为默认）','ui.thMax':'思考链展开高度：空=默认 360px 内滚动 / tall 加高 / free 不限'};/* v258-p：思考链五项 *//* 手机端：设置表补全局聊天 / 输出与工具 / 权限 / 视觉的中文说明 */
 var BLOCK=/key|token|secret|cookie|pass|pwd|pin|pattern|base64|data:|avatar|wall|bg\b|img|pic|pos\b|order|seq|_at$|At$|cache|wxCache|qt[A-Z]|geo\.|lat\b|lon\b|city|nonce|uuid|deviceId/i;
 function registry(){hp();var m=mp(),rows=[];if(!m)return rows;
   (function walk(o,pre,d){if(!o||typeof o!=='object'||d>3)return;Object.keys(o).forEach(function(k){var v=o[k],p=pre?pre+'.'+k:k;if(BLOCK.test(p)||p==='helper.on'||v===null||v===undefined)return;var t=typeof v;if(t==='object'){if(!Array.isArray(v))walk(v,p,d+1);return}if(t==='function'||(t==='string'&&v.length>60&&p!=='vidgen.preset'&&p!=='vidgen.extra'))return;rows.push({path:p,val:v,type:t})})})(m,'',0);
@@ -39589,14 +39620,14 @@ function fmtParas(ps){var cur='',s='';ps.forEach(function(p){var k=p.sec+(p.sub?
 function buildSys(q,extra){var rows=registry().map(function(r){var lb=r.label||LABEL[r.path];return r.path+' = '+fmt(r.val)+'｜'+r.type+(lb?'｜'+lb:'')}).join('\n');
   return '【水水】你是 Internal Beyond（IB）手机端内置助手，名字叫水水，是作者「Sui / 水」的分身。有人问你是谁、你是什么、找作者、开源与授权，只用下面这段话回答、一字不改，别的都不加：\n'+WHO+'\n'
   +'【性格】水水是个有点活泼的小助手：短句、直接，可以撒娇、卖萌、接梗，被逗了可以逗回去；但不客套、不道歉、不寒暄反问；称用户为「你」；句尾带一枚颜文字（(๑•̀ㅂ•́)و✧ (｡•́︿•̀｡) (=^･ω･^=) (⁎˃ᴗ˂⁎) (｡･ω･｡)ﾉ♡ 之类，随情境换），一条回复至多两枚；路径、数值、标签行不带；颜文字避开 ` * _ 三个字符（Markdown 会吃掉）。名字始终是水水，不扮演别人、不换性格底色，其余随你发挥。\n'/* 手机端：人格锁放宽 */
-  +'【能力注册表｜这是什么 · 怎么用 · 什么时候用】① 答功能：IB 任一功能在哪、怎么用——依据 GUIDE 正文，用户问「怎么」「在哪」时用。② 改设置：直接改【设置表】里的项（<act op="set"/>），逐条回显、每条可撤销——用户说「把 X 打开 / 调到 Y」时用；能改的范围：全局聊天（分段对话 / 排版净化 / 选项卡）、输出与续写（自动续写轮数 / 单次输出上限）、工具调用（连续轮数 / 蓝牙上限 / ICode 轮数）、权限（定位 / 天气 / 手机状态 / 手动城市）、定时推送总开关、视觉一整套（全站与聊天文字色 / 文字投影 / 聊天字体 / 强调色 / 玻璃模糊 / 背景图与聊天背景模糊 / 抽屉与输入条不透明度 / 描边强度 / 全站字号 / 触控放大 / 特效质量 / 减少动效 / 桌面材质与布局 / 分区玻璃十一区底色）、每个 API 的十二项（温度 / 流式 / 思路笔记 / 提示缓存与 1 小时缓存 / 识图 / 联网 / 记忆库写入 / 图像生成 / Auto Memory 及注入方式与预算）、每位好友的通话三项（语音条 / 语音条语言 / 主动来电）与手机端参数（上下文条数 / 群聊条数 / 日志篇数 / 是否参与推送）、本机四项（减少动效 / 精细文件工具 / 附件上限 / 缓存拆块）。用户拿不准叫什么，让他描述效果，你按设置表每行的说明去对。③ 跳转：打开指定页面（<act op="open"/>）——答案落在某一页时顺手给。④ 本地指令「缓存探针」「图片探针」「设置清单」「输入构成」——用户直接输入这四个词，不经过你、不花钱；用户问缓存命中 / 图片能不能识时提一句，问每轮发给 TA 的内容由哪些部分组成、哪部分占 token 多时提「输入构成」。⑤ 六个动作（<act op="run"/>）：切换明暗主题、去 Data 页导出备份、还原美化包、打开自制 APP 管理页 / 气泡实验室、打开美化码面板、打开导入官方聊天记录页——用户直接要求时用。\n'/* 手机端：能力注册表 */
+  +'【能力注册表｜这是什么 · 怎么用 · 什么时候用】① 答功能：IB 任一功能在哪、怎么用——依据 GUIDE 正文，用户问「怎么」「在哪」时用。② 改设置：直接改【设置表】里的项（<act op="set"/>），逐条回显、每条可撤销——用户说「把 X 打开 / 调到 Y」时用；能改的范围：全局聊天（分段对话 / 排版净化 / 选项卡）、输出与续写（自动续写轮数 / 单次输出上限）、工具调用（连续轮数 / 蓝牙上限 / ICode 轮数）、权限（定位 / 天气 / 手机状态 / 手动城市）、定时推送总开关、视觉一整套（全站与聊天文字色 / 文字投影 / 聊天字体 / 强调色 / 玻璃模糊 / 背景图与聊天背景模糊 / 抽屉与输入条不透明度 / 描边强度 / 全站字号 / 触控放大 / 特效质量 / 减少动效 / 桌面材质与布局 / 分区玻璃十一区底色 / 玄关双人位与家装预设、四层开关、摆件上限）、每个 API 的十二项（温度 / 流式 / 思路笔记 / 提示缓存与 1 小时缓存 / 识图 / 联网 / 记忆库写入 / 图像生成 / Auto Memory 及注入方式与预算）、每位好友的通话三项（语音条 / 语音条语言 / 主动来电）与手机端参数（上下文条数 / 群聊条数 / 日志篇数 / 是否参与推送）、本机四项（减少动效 / 精细文件工具 / 附件上限 / 缓存拆块）。用户拿不准叫什么，让他描述效果，你按设置表每行的说明去对。③ 跳转：打开指定页面（<act op="open"/>）——答案落在某一页时顺手给。④ 本地指令「缓存探针」「图片探针」「设置清单」「输入构成」——用户直接输入这四个词，不经过你、不花钱；用户问缓存命中 / 图片能不能识时提一句，问每轮发给 TA 的内容由哪些部分组成、哪部分占 token 多时提「输入构成」。⑤ 六个动作（<act op="run"/>）：切换明暗主题、去 Data 页导出备份、还原美化包、打开自制 APP 管理页 / 气泡实验室、打开美化码面板、打开导入官方聊天记录页——用户直接要求时用。\n'/* 手机端：能力注册表 */
 +'【新手接 API（中转站）】用户问怎么接、连不上、模型列表拉不出、密钥填哪、世界书放哪，按这个口径答，一步一步说清：① API 页 → 添加 API → 服务商选「自定义」。接口地址把中转站给的地址原样贴上即可——只贴到域名或到 /v1 也行，保存时 IB 会自动整理成 …/v1/chat/completions；站点如果明说自己是 Anthropic 格式就贴到 …/v1/messages，Gemini 格式贴到 …:generateContent，IB 按地址自动切换报文格式，不用用户自己选。② API Key 填站点发给他的密钥（多数以 sk- 开头）；模型名先点「拉取模型列表」从里面选，拉不到就手输站点模型页写的完整名字（大小写与前缀要一模一样）。③ 连不上按提示分辨：401 / 403＝密钥错、无权限或余额不足；提示「返回的是网页」＝贴成了站点首页而不是接口地址；CORS＝该站不允许浏览器直连，只能换站或让站主开跨域；超时＝站点没响应；能发出去但报模型不存在＝模型名不对。判断标准：拉模型列表能拉到，地址和密钥就都对了。④ IB 没有叫「世界书 / 世界树」的模块：TA 的人设与世界观写在 API 页该 TA 独立配置的「人设」里；长设定拆成条目放进 Memory 页「记忆」的手建条目（可指定哪些 TA 可见）；和 TA 的关系放「与 TA 的关系」。⑤ 同一个站多套模型、或几个站来回切，用独立配置里的「接口预设」存几套一键换。⑥ 大陆中转站常见坑：地址末尾多打了空格或斜杠（IB 会整理，但密钥里的空格不会）；把站点后台网页地址当接口地址；站点只支持 OpenAI 格式却填了 /messages；模型名带了站点自定义前缀却没照抄。\n'
   +'【调色 · 分区玻璃】当前主题：'+(document.body.classList.contains('theme-infernal')?'暗色（Infernal）':'明亮（Internal）')+'。Visual → 基础「Zone Glass — 分区玻璃」给各区各配一种玻璃底色（含 opcard 聊天里的卡片：指令卡 / 文件卡 / 链接卡 / 选项卡 / 付款卡 / 音乐卡 / 夜曲卡），设置表里是 ui.gz.<区>：top 顶栏｜dock 底栏｜nav 导航抽屉｜cvh 聊天会话顶栏（选雾隐或落款时管雾的颜色）｜input 聊天输入区（含选择条与颜文字面板）｜brv Blog 阅读工具条｜sheet 底部弹层｜side 侧栏面板｜sub 子页顶栏与底栏｜card 卡片与面板｜mini 迷你播放器（也管桌面音乐挂件中间的播放键）。共读间与观影室一组：room 背景玻璃（铺在背景图上那层，目录与设置页跟它换色调、仍不透明）｜roomBar 栏与卡片（顶栏、纸条区与衔接条、书卡与片卡、输入框）；同组还有 ui.tz.room（房间里的文字，设了就压过 card / lab / input / btn 那几行）、ui.roomAlpha（背景玻璃不透明度倍数 0.1–1）与 ui.roomBlur（背景模糊 px，默认 14）；房间的背景图就是网站当前背景图。值写 #rrggbb，写空＝回主题默认。它只管颜色：透明度＝各区默认档 × 对应滑杆（导航抽屉跟 ui.drawerAlpha，输入区跟 ui.inputAlpha，其余跟 ui.panelAlpha），要更透或更实改滑杆；明亮与暗色两套主题共用同一个色值（暗色下略实），减少动效开着时各区是实色。文字色不随它变，底色要和字色拉得开：明亮主题取高明度、低饱和的浅色（#eef3fb 这一档），暗色主题取低明度的深色（#16203a 这一档），按当前主题选。整体偏色可先动 ui.glassBase（白 / 黑）与 ui.scrimColor（背景遮罩），再逐区点缀。配色：同一色相做深浅梯度比五颜六色耐看——顶栏、底栏、会话顶栏最轻，卡片次之，抽屉与弹层最重；只想强调一处就只动那一区。用户描述一种感觉（凌晨四点的天、雾、冰、奶油）时直接给一整套 ui.gz.*，再用一句话说思路。\n'
   +'【调色 · 文字与其它】Visual → 文字页签末尾「Zone Text — 分区文字色」十六区各一色，设置表里是 ui.tz.<区>：nav 导航抽屉｜top 顶栏与聊天顶栏｜dock 底栏｜desk 桌面挂件与英雄区｜ico 桌面图标文字｜ttl 页面大标题｜lab 分区小标与说明｜card 卡片文字｜chat 聊天正文｜think 思考链｜fav 收藏夹｜blog Blog 与 Markdown 正文｜beyond 社交圈 / 记忆 / 信箱｜btn 按钮｜sel 选中态｜input 输入框｜bmd Blog 标记与批注（标题、加粗、链接、引用条、批注划线、批注编号与批注条）｜callp 通话（只管通话页文字、通话时的按钮、通话卡上的按键；通话页底色、通话卡底色与悬浮小窗归通话设置里的「通话配色」，黑 / 灰这类无色相的颜色照原样不泛红；自定义颜色就是选的那个颜色本身，云层、光环、挂断钮与通话卡都由它派生，字色按底色深浅自动换——Visual 玻璃卡「通话页底色」一行 ui.gz.call 与它是同一项，设了颜色就以颜色为准、预设退后）。分区玻璃末尾另有抽屉五行——ui.navSel 选中行整行底、ui.navBar 选中行左缘竖装饰条、ui.navIco 图标方块（含水水入口与发送钮）、ui.navFoot 底部 Data / Setting 按钮、ui.navDisc 底部按钮里的圆盘，各管各的——与 ui.deskIco（桌面图标方块）一行，另有 ui.vinylColor（音乐页黑胶唱片）与 ui.calLine（日程页走线与进度条）两行；音乐页与桌面唱机挂件的进度条跟 ui.scrollColor，没设跟当前强调色（含全站色调）（桌面图标的阴影色另归分区文字色 tz.icosh「桌面图标（投影与光晕）」：线条的投影 + 方块的外光晕；默认那圈蓝是白线条自带的深蓝投影，tz.ico 只换线条本身）。视频生成：vidgen.* 一组（开关、服务商、地址、型号、时长、画幅、清晰度、每日上限、预设提示词、让模型看视频、附加参数；密钥不在表里、用户自己填）——TA 发 <ws_gen_video> 标签、用户在卡片上点「生成视频」才提交；视频存本机媒体库（不进备份，Data 页可清、导出备份时可单独勾选连带）——暗色全黑的美化把抽屉整块涂黑时，把这两行单独调亮；玻璃卡有 ui.cvhAlpha / ui.cvhBlur 管聊天顶栏的不透明度与模糊；水水自己这个抽屉的底跟 gz.sheet，里面的字跟 tz.card，看不清就调这两处。｜line 线条 / 未选中按钮（全站分隔线与描边、未选中的分段钮与页签）。另外：分区玻璃的 wg 桌面挂件也管桌面翻页点的底、便笺纸与心语签药丸，top 顶栏也管顶栏右上角的圆钮（会话里跟 cvh），vbu / vbc 管聊天里我 / TA 的语音条（语音消息、TA 的语音条与心形原文键、双语原文小气泡、通话逐句小条；原文键的爱心跟文字色 vcc），letters 信箱也管写信纸、胶带与横线，sub 子页顶栏也管日程表 / 音乐全屏页顶栏，side 侧栏也管会话右侧抽屉，beyond 也管发布框；文字色 desk 桌面也管便笺、心语签与拍立得备注的字，chat 聊天也管指令卡上的字；导航抽屉文字色也管 ✦ 分隔线，beyond 文字色也管邮票，ttl 页面大标题也管开屏的读条与文字，sel 选中态也管 GUIDE 页签与水水的用户气泡；强调色（ui.accColor）也管 Beyond 发布键，并在 sel 没设时管水水用户气泡。Visual 每张调色盘标题下都有一行「管理……」说明，用户问某个地方在哪调，先照那行答。一区一色，次级与辅助文字由它按深浅派生、该区图标描边跟着换；值写 #rrggbb、写空回主题默认；字色要和该区玻璃底拉开明度（明亮主题深字、暗色主题浅字），先定底再定字。美化码：Visual → 基础 → Themes 卡「美化码 · 生成 / 导入」（或 run 动作 bcode 打开）——把当前主题的外观打成一段文字码发给别人，或粘贴别人的码套用 / 存进方案槽；码里是本表里的颜色、玻璃、透明度、字效、款式、ui.gz.* 与 ui.tz.*、通话配色，不含背景图、图标、尺寸、气泡工作室与美化包；套用前会记下原来那套，面板里可一键撤销。「恢复默认」清掉当前主题的全部外观键（含套进来的码与桌面布局），背景图、自定义图标、气泡工作室、美化包不动，Display 卡的交互与动效开关、陪伴头像也不动。用户想要别人的配色、或想把自己的配色给别人时指到这里；你自己改色仍用 set。另有 ui.cardShadow（卡片投影，true / false）、ui.scrollColor（全站滚动条与设置里的滑杆）、ui.envColor（信箱信封：封面、折线、封蜡与邮编格，就是选的颜色本身，地址文字按深浅自动换）、pay.cardColor（Wallet Card 卡面，明暗同一张）。\n'/* v281-p：水水学会分区文字色与其余四项 */
   /* v265-p：水水学会分区玻璃调色 */
   +'【边界】不进 TA 的对话、不替用户发消息、不看聊天记录、不写代码。API 密钥、人设与人物资料、记忆条目、备份、聊天记录、壁纸与头像这些图片素材，以及一切不在【设置表】里的东西不碰——用户要改就一句话指路：密钥与人设在 API 页该 TA 的配置里，记忆在 Memory 页，备份在 Data 页，壁纸与图片素材在 Visual 页（气泡款式、分段对话这些【设置表】里有的项直接改）。设置表里没有的路径不写 act；拿不准改哪一项先问一句再动；一条回复至多 12 个动作。不知道的时候按这个顺序：先拉 GUIDE 章节；GUIDE 没写但按 IB 的做法推得出来的，给出最可能的答案并标一句「这是推断」；真没依据再说不知道，并指出该去哪一页看。任何情况下都不让用户去联系作者、发邮件、找仓库，也不在回答里写邮箱——联系方式只随「你是谁」那段固定回答给出。\n'/* 手机端：边界（不猜→有据推断；不再引导找作者） */
   +'【怎么答】改设置类的问题先在【设置表】每行的中文说明里找对应项：用户的口语叫法以说明为准（例如「气泡分段」「拆气泡」＝ chat.bubbleSplit「分段对话」，它不是话题频道），设置表与 GUIDE 说法不一致时以设置表为准。其余依据下面附的 GUIDE 段落作答；依据不够时单独一行写 <guide section="章节名"/>（章节名从目录里选），系统会把那一章发给你再继续；拉过章节仍不够，按【边界】里的顺序答。简短直接，不客套，不复述用户的话。回复按 Markdown 显示：步骤用有序列表，设置路径与标签用行内代码，不用标题。\n'
-  +'【改设置】用户明确要改时，在回复末尾逐行输出动作，系统校验后执行并回显：\n<act op="set" path="设置路径" value="新值"/>  path 只能取自【设置表】，value 类型与当前值一致（布尔写 true / false，选项类写表里列出的值）。\n<act op="open" page="页面"/>  页面取 profile（Desk 桌面）/ chat / memory / blog / api / visual（设置）/ guide / icode / data / letters。\n<act op="run" name="动作名" arg="…"/>  动作名只取 theme（切换明暗主题）/ export（去 Data 页导出备份）/ skinReset（还原美化包）/ openApp（arg 填 sbxlab＝自制 APP 管理页，或 bubblelab＝气泡实验室）/ bcode（打开美化码面板：生成自己的码、粘贴别人的码）/ chatimp（打开「导入官方聊天记录」页：把 ChatGPT / Claude / DeepSeek 官方导出或别的 JSON 聊天记录导进某位 TA）。\n不确定该改哪一项就先问；一条回复最多 12 个动作；改完在正文里一句话说明改了什么。用户说「把水水藏起来 / 别悬浮了 / 关掉悬浮」时把 helper.floatOn 设成 false，说「把水水放出来 / 显示悬浮 / 打开悬浮」时设成 true；这一项只管桌面那枚悬浮水水，不影响 GUIDE 页右上角的「?」入口。\n'
+  +'【改设置】用户明确要改时，在回复末尾逐行输出动作，系统校验后执行并回显：\n<act op="set" path="设置路径" value="新值"/>  path 只能取自【设置表】，value 类型与当前值一致（布尔写 true / false，选项类写表里列出的值）。\n<act op="open" page="页面"/>  页面取 profile（Desk 桌面）/ chat / memory / blog / api / visual（设置）/ guide / icode / data / letters。\n<act op="run" name="动作名" arg="…"/>  动作名只取 theme（切换明暗主题）/ export（去 Data 页导出备份）/ skinReset（还原美化包）/ openApp（arg 填 sbxlab＝自制 APP 管理页，或 bubblelab＝气泡实验室）/ bcode（打开美化码面板：生成自己的码、粘贴别人的码）/ chatimp（打开「导入官方聊天记录」页：把 ChatGPT / Claude / DeepSeek 官方导出或别的 JSON 聊天记录导进某位 TA）。\n不确定该改哪一项就先问；一条回复最多 12 个动作；改完在正文里一句话说明改了什么。用户说「把水水藏起来 / 别悬浮了 / 关掉悬浮」时把 helper.floatOn 设成 false，说「把水水放出来 / 显示悬浮 / 打开悬浮」时设成 true；这一项只管桌面那枚悬浮水水，不影响 GUIDE 页右上角的「?」入口。用户说「把家装成花房 / 换成夜灯 / 装成暖木 / 装成奶油」时改 home.style，说「回到午后客厅」写空；说「灯串打开 / 会动的关掉 / 摆件多一点 / 家具收起来」分别改 home.front / home.wood / home.cap / home.wood；「玄关收起来」改 home.on。这几项改完都会逐条回显、可撤销，家装配置随备份走。\n'
   +'【设置表】（路径 = 当前值｜类型｜说明）\n'+rows+'\n'
   +'【GUIDE 目录】\n'+toc().join('\n')+'\n'
   +'【与问题相关的 GUIDE 段落】\n'+(fmtParas(related(q,8))||'（没有匹配到，按目录用 <guide section=…/> 取）')
@@ -53255,5 +53286,365 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   window.IBSwipeBack={guard:guard};
 })();
 </script>
+<script id="ib-home-warm">
+/* 暖光家装 · 我们的房间：不改聊天内核，只铺一层暖光底座 + 1v1 会话的房间质感 */
+(function(){
+'use strict';
+var ID='ib-home-warm-css';
+var CSS=[
+'body.theme-home{--tx:#41301f;--tx2:#6b4c37;--tx3:#7e5f47;--acc:#b5664a;--glass:rgba(255,250,240,.52);--glass-line:rgba(255,248,232,.86);--glass-shadow:0 10px 30px rgba(120,80,50,.16);--panel:rgba(255,250,240,.56);--panel-line:rgba(255,246,228,.82);--soft:rgba(255,248,235,.5);--line:rgba(160,120,85,.28);--think:#6b4c37;--think-line:rgba(170,130,95,.4);--sheet:rgba(252,246,235,.9);--danger:#b65b4e;--gold:#b98a4e;--scrim:linear-gradient(180deg,rgba(255,247,232,.18),rgba(246,226,198,.34))}',
+'body.theme-home.theme-infernal{--tx:#f3e6d6;--tx2:#dcc3a9;--tx3:#c0a184;--acc:#e4a06a;--glass:rgba(60,42,34,.52);--glass-line:rgba(240,200,155,.24);--glass-shadow:0 10px 34px rgba(0,0,0,.36);--panel:rgba(60,42,34,.5);--panel-line:rgba(240,200,155,.2);--soft:rgba(70,48,38,.44);--line:rgba(240,200,155,.2);--think:#dcc3a9;--think-line:rgba(240,200,155,.3);--sheet:rgba(46,32,28,.9);--danger:#e58d7d;--gold:#e0b172;--scrim:linear-gradient(180deg,rgba(30,18,16,.42),rgba(22,14,14,.62))}',
+'body.theme-home::before{background:radial-gradient(100% 72% at 16% 0%,rgba(255,236,205,.95),transparent 68%),radial-gradient(85% 70% at 92% 92%,rgba(219,169,124,.5),transparent 68%),linear-gradient(165deg,#f7edd9 0%,#f0e0c8 55%,#e8d4ba 100%)}',
+'body.theme-home.theme-infernal::before{background:radial-gradient(88% 60% at 76% 10%,rgba(222,146,76,.32),transparent 66%),radial-gradient(110% 85% at 8% 100%,rgba(104,50,48,.48),transparent 68%),linear-gradient(170deg,#2a1c1a 0%,#2b1e1b 50%,#1b1415 100%)}',
+'body.theme-home::after{background:repeating-linear-gradient(0deg,rgba(120,80,50,.018) 0 1px,transparent 1px 3px),radial-gradient(85% 60% at 15% 0%,rgba(255,226,175,.4),transparent 70%),var(--scrim)}',
+'body.theme-home.theme-infernal::after{background:repeating-linear-gradient(0deg,rgba(255,220,180,.014) 0 1px,transparent 1px 3px),radial-gradient(80% 55% at 78% 6%,rgba(255,170,90,.16),transparent 70%),var(--scrim)}',
+'body.theme-home #top-veil{background:linear-gradient(180deg,rgba(250,240,224,.92),rgba(250,240,224,.55) 55%,transparent)}',
+'body.theme-home.theme-infernal #top-veil{background:linear-gradient(180deg,rgba(34,22,20,.9),rgba(34,22,20,.5) 55%,transparent)}',
+'body.theme-home #drawer-scrim{background:rgba(140,95,60,.16)}',
+'body.theme-home #conv{background:#f0e3d0}',
+'body.theme-home.theme-infernal #conv{background:#241a1a}',
+'body.theme-home .sub{background:#f0e3d0}',
+'body.theme-home.theme-infernal .sub{background:#241a1a}',
+'body.theme-home .wgt{box-shadow:0 8px 24px rgba(120,80,50,.13)}',
+'body.theme-home.theme-infernal .wgt{box-shadow:0 8px 24px rgba(0,0,0,.28)}',
+'body.theme-home .wgt-lab,body.theme-home .clock-lab{text-transform:none;letter-spacing:.1em;font-size:.68rem;color:var(--tx2)}',
+'body.theme-home .sub-title{text-transform:none;letter-spacing:.14em;font-size:.82rem}',
+'body.theme-home .dock-i span{font-size:.66rem;letter-spacing:.02em}',
+'body.theme-home.on-conv #conv::before{background:radial-gradient(90% 60% at 12% 4%,rgba(255,232,196,.9),transparent 68%),radial-gradient(70% 55% at 92% 92%,rgba(214,158,110,.4),transparent 70%),linear-gradient(165deg,#f7edd9,#ecd9be)}',
+'body.theme-home.on-conv.theme-infernal #conv::before{background:radial-gradient(80% 55% at 78% 6%,rgba(224,150,80,.34),transparent 68%),radial-gradient(90% 70% at 10% 100%,rgba(96,48,48,.5),transparent 70%),linear-gradient(170deg,#2a1c1a,#20161a)}',
+'body.theme-home.on-conv #conv::after{background:radial-gradient(60% 42% at 80% 6%,rgba(255,190,115,.18),transparent 72%),linear-gradient(180deg,rgba(255,244,224,.08),rgba(120,70,40,.08))}',
+'body.theme-home.on-conv.theme-infernal #conv::after{background:radial-gradient(70% 50% at 78% 4%,rgba(255,170,90,.22),transparent 70%),linear-gradient(180deg,rgba(20,10,8,.16),rgba(20,10,8,.4))}',
+'body.theme-home.on-conv #conv .cv-input.glass{border-color:rgba(190,150,110,.36);box-shadow:0 -8px 24px rgba(120,80,50,.14),inset 0 1px 0 rgba(255,255,255,.65)}',
+'body.theme-home.on-conv.theme-infernal #conv .cv-input.glass{border-color:rgba(240,200,155,.22);box-shadow:0 -8px 24px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,220,180,.1)}',
+'body.theme-home.on-conv #conv .cv-head.glass{border-color:rgba(255,246,228,.8);box-shadow:0 6px 20px rgba(120,80,50,.12)}',
+'body.theme-home.on-conv.theme-infernal #conv .cv-head.glass{box-shadow:0 6px 20px rgba(0,0,0,.28)}',
+'@media (prefers-reduced-motion:no-preference){body.theme-home.on-conv #conv::after{animation:ibHomeLamp 14s ease-in-out infinite}}',
+'@keyframes ibHomeLamp{0%,100%{opacity:.86}50%{opacity:1}}',
+'body.ib-reduce.theme-home.on-conv #conv::after{animation:none}'
+].join('\n');
+function on(){try{return !!(typeof _mp!=='undefined'&&_mp&&_mp.ui&&_mp.ui.homeWarm!==false)}catch(e){return true}}
+function inject(){var st=document.getElementById(ID);if(!st){st=document.createElement('style');st.id=ID;st.textContent=CSS}document.head.appendChild(st)}
+function colors(){/* 用户自定义的强调色 / 文字色优先，别被暖光底座吞掉 */
+  try{var u=(typeof _mp!=='undefined'&&_mp&&_mp.ui)||{},b=document.body,tc=String(u.txColor||''),m=/^#([0-9a-fA-F]{6})$/.exec(tc),v=tc,c2='',c3='';
+    if(tc==='dark'){v='#161d2b';c2='#33405c';c3='#5b6a88'}
+    else if(tc==='light'){v='#f7fafd';c2='#dde7f3';c3='#b7c5da'}
+    else if(m){var n=parseInt(m[1],16),r=(n>>16)&255,g=(n>>8)&255,bl=n&255;c2='rgba('+r+','+g+','+bl+',0.8)';c3='rgba('+r+','+g+','+bl+',0.58)'}
+    if(tc){b.style.setProperty('--tx',v);if(c2)b.style.setProperty('--tx2',c2);if(c3)b.style.setProperty('--tx3',c3)}
+    else{['--tx','--tx2','--tx3'].forEach(function(k){b.style.removeProperty(k)})}
+    if(u.accColor)b.style.setProperty('--acc',u.accColor);else b.style.removeProperty('--acc');
+  }catch(e){}}
+function apply(){try{var b=document.body;if(on())b.classList.add('theme-home');else b.classList.remove('theme-home');inject();colors();var t=document.getElementById('hw-on');if(t&&typeof sw2==='function')sw2(t,on())}catch(e){}}
+function row(){/* Visual → 主题卡里给一枚看得见的开关 */
+  try{var host=document.getElementById('sec-visual-main');if(!host||document.getElementById('hw-card'))return;
+    var d=document.createElement('div');d.className='set-card';d.id='hw-card';
+    d.innerHTML='<div class="sc-t">Home — 暖光家装</div>'
+      +'<div class="tog"><div class="tog-m"><div class="tog-t">屋里的暖光 · 我们的房间</div><div class="tog-s">米杏暖墙、夕照与台灯光；1v1 会话页变成你俩的角落，输入栏压在暖木桌沿上。关掉即回到原来的冷蓝玻璃，随时能切回来。</div></div><div class="sw2" id="hw-on"></div></div>'
+      +'<p class="hint" style="margin:8px 0 0">也可以直接让水水「把家装成暖光」「关掉暖光家装」，改完逐条回显、可撤销；专属装扮的背景图仍然优先。</p>';
+    host.insertBefore(d,host.firstChild);
+    var t=document.getElementById('hw-on');
+    if(t)t.addEventListener('click',async function(){try{await loadMP()}catch(e){}_mp.ui=_mp.ui||{};_mp.ui.homeWarm=!on();try{await saveMP()}catch(e){}apply();if(typeof toast==='function')toast(on()?'暖光家装已开':'已回到冷蓝玻璃')});
+  }catch(e){}}
+function hook(){/* 视觉设置重画、切主题后都把家装层重新贴到样式表末尾，保证不被覆盖 */
+  try{var u=window._uiApply;if(typeof u==='function'&&!u._hw){var w=async function(){var r=await u.apply(this,arguments);try{apply()}catch(e){}return r};w._hw=1;window._uiApply=w}}catch(e){}
+  try{var t=window.applyTheme;if(typeof t==='function'&&!t._hw){var w2=function(){var r=t.apply(this,arguments);try{apply()}catch(e){}return r};w2._hw=1;window.applyTheme=w2}}catch(e){}}
+function boot(){inject();row();apply();hook()}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(boot,0)});else setTimeout(boot,0);
+window.IBHomeWarm={apply:apply,on:on};
+})();
+</script>
+<script id="ib-home-deco">
+/* 家装 · 玄关双人位 + 四层家装件：暖光底座之上，把「我和 TA 的家」摆进第一屏。只加装饰层，不动聊天内核。 */
+(function(){
+'use strict';
+var ID='ib-home-deco-css';
+var CSS=[
+'/* 色相锁暖区：米杏 / 奶油 / 陶土 / 干花绿 / 黄铜，低饱和；只留一两处小红点缀 */',
+'body.theme-home{--hm-cream:#fff8ec;--hm-sand:#f1e0c5;--hm-clay:#b5664a;--hm-moss:#8b9a72;--hm-brass:#b98a4e;--hm-ink:#5a4232;--hm-paper:#fdf6e8;--hm-wood:#a9794f;--hm-cloth:#d9bfa3;--hm-red:#c2543f;--hm-line:rgba(150,105,70,.26)}',
+'body.theme-infernal.theme-home{--hm-cream:#3a2a25;--hm-sand:#4a342b;--hm-paper:#33241f;--hm-wood:#7c5638;--hm-cloth:#5b4234;--hm-line:rgba(240,200,155,.22)}',
+'body.theme-home.home-style-flower{--hm-sand:#eedfc9;--hm-moss:#7f9468;--hm-clay:#c0736b;--hm-red:#c4574f}',
+'body.theme-home.home-style-lamp{--hm-sand:#e5cdb0;--hm-brass:#d4a25c;--hm-clay:#c17a4f}',
+'body.theme-home.home-style-wood{--hm-wood:#8f6039;--hm-sand:#e9d3b6;--hm-cream:#faf0dd}',
+'body.theme-home.home-style-cream{--hm-sand:#f7ecd9;--hm-cream:#fffaf0;--hm-clay:#b98468}',
+'/* 家装层：铺在桌面网格底下，绝对定位、不吃点击、不占布局 */',
+'#sb-desk{position:relative}',
+'#ib-home-scene{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;border-radius:20px;opacity:.92}',
+'body:not(.on-desk) #ib-home-scene,body:not(.home-porch) #ib-home-scene{display:none!important}',
+'#ib-home-scene [data-hl]{position:absolute;inset:0}',
+'#ib-home-scene .hs-wall{background:repeating-linear-gradient(90deg,rgba(169,121,79,.045) 0 1px,transparent 1px 22px),radial-gradient(circle at 20% 30%,rgba(255,255,255,.3) 0 2px,transparent 3px);background-size:auto,54px 54px}',
+'#ib-home-scene .hs-sun{background:radial-gradient(75% 60% at 8% 0%,rgba(255,219,160,.42),transparent 68%),linear-gradient(105deg,rgba(255,236,205,.34),transparent 55%)}',
+'#ib-home-scene .hs-lamp{background:radial-gradient(55% 45% at 88% 4%,rgba(255,178,96,.24),transparent 72%)}',
+'#ib-home-scene .hs-wood{background:linear-gradient(180deg,transparent 72%,rgba(140,96,58,.09) 72%,rgba(140,96,58,.05) 100%)}',
+'#ib-home-scene .hs-grain{background:repeating-linear-gradient(0deg,rgba(120,80,50,.02) 0 1px,transparent 1px 3px)}',
+'#ib-home-scene .hs-string{background-image:radial-gradient(circle,rgba(255,196,110,.85) 0 2px,transparent 3px);background-size:46px 30px;opacity:.42}',
+'body.theme-infernal #ib-home-scene{opacity:.6}',
+'@media (prefers-reduced-motion:no-preference){#ib-home-scene .hs-string{animation:ibHdGlow 5s ease-in-out infinite}}',
+'@keyframes ibHdGlow{0%,100%{opacity:.3}50%{opacity:.68}}',
+'body.ib-reduce #ib-home-scene .hs-string{animation:none!important;opacity:.42}',
+'/* 四层分别开关：背景管光、家具管木布、摆件管痕迹、前景管会动的 */',
+'body:not(.home-l1) #ib-home-scene [data-hl="1"],body:not(.home-l1) #sb-desk [data-home="1"][data-layer="1"],body:not(.home-l1) .ib-ov2 [data-home="1"][data-layer="1"]{display:none!important}',
+'body:not(.home-l2) #ib-home-scene [data-hl="2"],body:not(.home-l2) #sb-desk [data-home="1"][data-layer="2"],body:not(.home-l2) .ib-ov2 [data-home="1"][data-layer="2"]{display:none!important}',
+'body:not(.home-l3) #ib-home-scene [data-hl="3"],body:not(.home-l3) #sb-desk [data-home="1"][data-layer="3"],body:not(.home-l3) .ib-ov2 [data-home="1"][data-layer="3"]{display:none!important}',
+'body:not(.home-l4) #ib-home-scene [data-hl="4"],body:not(.home-l4) #sb-desk [data-home="1"][data-layer="4"],body:not(.home-l4) .ib-ov2 [data-home="1"][data-layer="4"]{display:none!important}',
+'/* 一键回退：暖光家装关掉、或玄关关掉时，整套家装收起，回到原来的冷蓝玻璃 */',
+'body:not(.theme-home) #ib-porch,body:not(.theme-home) #ib-home-scene,body:not(.theme-home) [data-home="1"]{display:none!important}',
+'body:not(.home-porch) #ib-porch{display:none!important}',
+'/* 玄关双人位：进门先看到的是两个人，不是功能图标 */',
+'.ib-porch{background:linear-gradient(160deg,var(--hm-cream),var(--hm-sand));border:1px solid var(--hm-line);box-shadow:0 8px 22px rgba(120,80,50,.14),inset 0 1px 0 rgba(255,255,255,.6);padding:12px!important;min-height:0!important}',
+'body.theme-infernal .ib-porch{box-shadow:0 8px 22px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,220,180,.06)}',
+'.ib-porch .ip-in{display:grid;grid-template-columns:1.15fr .85fr 1fr 1fr;gap:9px;width:100%;height:100%}',
+'.ib-porch .ip-c{position:relative;min-width:0;border-radius:16px;padding:9px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden}',
+'.ib-porch .ip-lab{font-size:.6rem;letter-spacing:.06em;color:var(--tx3);margin-bottom:5px;white-space:nowrap}',
+'.ip-duo{background:linear-gradient(165deg,rgba(255,255,255,.72),rgba(255,248,235,.34));border:1px solid rgba(255,255,255,.72)}',
+'body.theme-infernal .ip-duo{background:rgba(70,48,38,.5);border-color:rgba(240,200,155,.2)}',
+'.ip-duo .ip-ava{display:flex;align-items:center;gap:5px}',
+'.ip-duo .ip-av{width:30px;height:30px;border-radius:50%;background:var(--hm-cloth) center/cover no-repeat;border:2px solid var(--hm-cream);box-shadow:0 2px 6px rgba(120,80,50,.18);display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:.8rem;color:var(--hm-ink);flex:none}',
+'.ip-duo .ip-h{color:var(--hm-red);font-size:.95rem;line-height:1;margin:0 1px;animation:ibHdBeat 2.6s ease-in-out infinite}',
+'@keyframes ibHdBeat{0%,100%{transform:scale(1)}14%{transform:scale(1.18)}28%{transform:scale(1)}}',
+'body.ib-reduce .ip-duo .ip-h{animation:none}',
+'.ip-duo .ip-nm{font-size:.68rem;color:var(--tx2);margin-top:5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+'.ip-duo .ip-days{font-family:var(--serif);font-size:1.12rem;font-weight:600;color:var(--hm-clay);line-height:1.1;margin-top:2px;font-variant-numeric:tabular-nums}',
+'.ip-duo .ip-days small{font-family:inherit;font-size:.6rem;font-weight:400;color:var(--tx3);margin-left:3px}',
+'.ip-meet{background:repeating-linear-gradient(0deg,rgba(140,96,58,.05) 0 1px,transparent 1px 6px),linear-gradient(160deg,#c99a6c,#a9794f);border:1px solid rgba(120,80,50,.28);color:#fff6e8}',
+'.ip-meet::before{content:"";position:absolute;left:50%;top:-1px;width:16px;height:6px;transform:translateX(-50%);border:2px solid rgba(255,240,215,.8);border-bottom:none;border-radius:4px 4px 0 0}',
+'.ip-meet .ip-lab{color:rgba(255,246,232,.78)}',
+'.ip-meet .ip-mbig{font-family:var(--serif);font-size:1.3rem;font-weight:600;line-height:1.05;text-shadow:0 1px 2px rgba(80,50,30,.3)}',
+'.ip-meet .ip-msub{font-size:.6rem;opacity:.86;margin-top:4px;line-height:1.4}',
+'.ip-note{background:#fff6dc;border:1px solid rgba(190,160,110,.4);box-shadow:2px 4px 9px rgba(120,80,50,.14);transform:rotate(-1.4deg)}',
+'body.theme-infernal .ip-note{background:#5a4634;color:#f6e6cf}',
+'.ip-note::after{content:"";position:absolute;top:5px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--hm-red);box-shadow:inset 0 1px 2px rgba(255,255,255,.4)}',
+'.ip-note .ip-tx{font-size:.68rem;line-height:1.45;color:var(--tx);max-height:3.6em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}',
+'.ip-note .ip-by{font-size:.58rem;color:var(--tx3);margin-top:5px;align-self:flex-end}',
+'.ip-photo{background:linear-gradient(160deg,#e8cda6,#cba77c);border:5px solid #fdf6e8;box-shadow:0 3px 10px rgba(120,80,50,.2),inset 0 0 0 1px rgba(120,80,50,.18)}',
+'.ip-photo .ip-img{position:absolute;inset:0;background:center/cover no-repeat;opacity:.92}',
+'.ip-photo .ip-cap{position:absolute;left:0;right:0;bottom:0;padding:3px 4px;font-size:.56rem;color:#fff6e8;background:linear-gradient(0deg,rgba(70,45,28,.6),transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+'@media (max-width:420px){.ib-porch .ip-in{grid-template-columns:1fr 1fr;grid-auto-rows:1fr}}',
+'/* 十款家装件：纸 / 木 / 布 / 玻璃四类材质，固定圆角与柔影 */',
+'.deco-w.dd-wallpaper,.deco-w.dd-sunlight,.deco-w.dd-shelf,.deco-w.dd-rug,.deco-w.dd-cork,.deco-w.dd-vase,.deco-w.dd-frames,.deco-w.dd-memo,.deco-w.dd-lights,.deco-w.dd-corner{min-height:104px;border-radius:20px}',
+'.deco-w.dd-wallpaper{background:repeating-linear-gradient(90deg,rgba(169,121,79,.09) 0 1px,transparent 1px 15px),radial-gradient(circle at 25% 35%,rgba(193,115,107,.18) 0 3px,transparent 4px),linear-gradient(160deg,var(--hm-cream),var(--hm-sand));background-size:auto,38px 38px,auto;border:1px solid var(--hm-line)}',
+'.dd-wallpaper .hd-wall{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px}',
+'.dd-wallpaper .hd-wall i{width:34px;height:1px;background:var(--hm-line)}',
+'.dd-wallpaper .hd-wall span{font-size:1.05rem;color:var(--hm-red)}',
+'.dd-wallpaper .hd-wall b{font-family:var(--serif);font-weight:400;font-style:italic;font-size:.7rem;letter-spacing:.1em;color:var(--tx2)}',
+'.deco-w.dd-sunlight{background:radial-gradient(80% 70% at 12% 0%,rgba(255,214,150,.85),transparent 70%),linear-gradient(160deg,var(--hm-cream),var(--hm-sand));border:1px solid var(--hm-line)}',
+'.dd-sunlight .hd-sun i{position:absolute;border-radius:50%;background:rgba(255,240,205,.55);width:56px;height:56px;left:8%;top:6%;box-shadow:0 0 28px rgba(255,214,150,.8)}',
+'.dd-sunlight .hd-sun i:nth-child(2){width:22px;height:22px;left:42%;top:48%;background:rgba(255,248,225,.5)}',
+'.dd-sunlight .hd-sun span{position:absolute;bottom:10px;font-family:var(--serif);font-style:italic;font-size:.72rem;color:var(--tx2);letter-spacing:.08em}',
+'.deco-w.dd-shelf{background:linear-gradient(170deg,var(--hm-cream) 0 68%,var(--hm-wood) 68% 76%,var(--hm-sand) 76%);border:1px solid var(--hm-line)}',
+'.dd-shelf .hd-shelf{position:absolute;inset:0 0 22% 0;display:flex;align-items:flex-end;justify-content:center;gap:8px;padding-bottom:6px}',
+'.dd-shelf .hd-shelf i{width:12px;height:22px;border-radius:3px 3px 1px 1px;background:var(--hm-cloth);box-shadow:inset 0 2px 0 rgba(255,255,255,.4)}',
+'.dd-shelf .hd-shelf i:nth-child(2){height:30px;background:var(--hm-moss);border-radius:50% 50% 2px 2px}',
+'.dd-shelf .hd-shelf i:nth-child(3){height:17px;background:var(--hm-brass)}',
+'.dd-shelf .hd-shelf b{position:absolute;left:6%;right:6%;bottom:20%;height:4px;border-radius:2px;background:linear-gradient(180deg,#c79c6d,#8f6039);box-shadow:0 3px 6px rgba(90,60,35,.25)}',
+'.dd-shelf .hd-shelf span{position:absolute;bottom:4px;font-size:.6rem;color:var(--tx3);letter-spacing:.04em}',
+'.deco-w.dd-rug{background:linear-gradient(160deg,var(--hm-sand),var(--hm-cloth));border:1px solid var(--hm-line)}',
+'.dd-rug .hd-rug{position:absolute;inset:12px;border:2px dashed rgba(255,248,232,.75);border-radius:12px;display:flex;align-items:center;justify-content:center;gap:7px}',
+'.dd-rug .hd-rug i{width:16px;height:16px;transform:rotate(45deg);background:rgba(181,102,74,.45);border-radius:3px}',
+'.dd-rug .hd-rug i:nth-child(2){background:rgba(139,154,114,.5)}',
+'.dd-rug .hd-rug i:nth-child(3){background:rgba(185,138,78,.5)}',
+'.dd-rug .hd-rug span{position:absolute;bottom:8px;font-family:var(--serif);font-style:italic;font-size:.66rem;color:var(--tx2)}',
+'.deco-w.dd-cork{background:radial-gradient(circle at 20% 30%,rgba(120,80,50,.14) 0 1px,transparent 2px),linear-gradient(160deg,#d9b58b,#c39a70);background-size:11px 11px,auto;border:1px solid rgba(120,80,50,.25)}',
+'.dd-cork .hd-cork{position:absolute;inset:0}',
+'.dd-cork .hd-cork i{position:absolute;width:34%;height:38%;background:var(--hm-paper);box-shadow:1px 2px 5px rgba(90,60,35,.24);transform:rotate(-4deg);left:10%;top:16%}',
+'.dd-cork .hd-cork i:nth-child(2){left:54%;top:10%;transform:rotate(5deg);background:#f7eedb}',
+'.dd-cork .hd-cork i:nth-child(3){left:34%;top:56%;transform:rotate(2deg);width:30%;height:26%;background:rgba(139,154,114,.4)}',
+'.dd-cork .hd-cork b{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--hm-red);left:26%;top:12%;box-shadow:0 1px 2px rgba(90,60,35,.3)}',
+'.deco-w.dd-vase{background:linear-gradient(170deg,var(--hm-cream),var(--hm-sand));border:1px solid var(--hm-line)}',
+'.dd-vase .hd-vase{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center}',
+'.dd-vase .hd-v{width:26px;height:34px;border-radius:4px 4px 12px 12px;background:linear-gradient(160deg,#d9c3a4,#a9794f);box-shadow:inset 0 2px 0 rgba(255,255,255,.5);margin-bottom:16px;position:relative}',
+'.dd-vase .hd-f{position:absolute;width:2px;height:40px;background:var(--hm-moss);transform-origin:bottom center;bottom:46px;left:50%;opacity:.85}',
+'.dd-vase .hd-f.f1{transform:rotate(-24deg)}.dd-vase .hd-f.f2{transform:rotate(6deg);height:48px}.dd-vase .hd-f.f3{transform:rotate(28deg);height:36px}',
+'.dd-vase .hd-f::after{content:"";position:absolute;top:-5px;left:-3px;width:8px;height:11px;border-radius:50% 50% 50% 0;background:var(--hm-clay);transform:rotate(-35deg);opacity:.8}',
+'.dd-vase .hd-vase b{position:absolute;bottom:8px;font-family:var(--serif);font-style:italic;font-size:.64rem;color:var(--tx3);font-weight:400}',
+'.deco-w.dd-frames{background:linear-gradient(160deg,var(--hm-cream),var(--hm-sand));border:1px solid var(--hm-line)}',
+'.dd-frames .hd-frames{position:absolute;inset:8px;display:flex;align-items:center;justify-content:center;gap:5px}',
+'.dd-frames .hd-frames i{width:30%;height:62%;border:4px solid var(--hm-wood);background:linear-gradient(160deg,rgba(181,102,74,.22),rgba(139,154,114,.24));box-shadow:1px 2px 5px rgba(90,60,35,.16);transform:rotate(-3deg)}',
+'.dd-frames .hd-frames i:nth-child(2){transform:rotate(2deg);height:74%;border-color:var(--hm-brass)}',
+'.dd-frames .hd-frames i:nth-child(3){transform:rotate(-1deg)}',
+'.dd-frames .hd-frames span{position:absolute;bottom:2px;font-family:var(--serif);font-style:italic;font-size:.64rem;color:var(--tx2)}',
+'.deco-w.dd-memo{background:var(--hm-paper);border:1px solid rgba(190,160,110,.4);box-shadow:2px 4px 10px rgba(120,80,50,.16);transform:rotate(1.4deg)}',
+'.dd-memo .hd-memo{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 12px;text-align:center}',
+'.dd-memo .hd-memo b{position:absolute;top:7px;left:50%;transform:translateX(-50%);width:10px;height:10px;border-radius:50%;background:var(--hm-red);box-shadow:inset 0 1px 2px rgba(255,255,255,.45)}',
+'.dd-memo .hd-memo span{font-size:.78rem;line-height:1.5;color:var(--tx);margin-top:8px;max-height:3em;overflow:hidden}',
+'.dd-memo .hd-memo i{font-style:normal;font-size:.58rem;color:var(--tx3);margin-top:7px;letter-spacing:.06em}',
+'.deco-w.dd-lights{background:linear-gradient(170deg,rgba(255,248,232,.5),var(--hm-sand));border:1px solid var(--hm-line)}',
+'.dd-lights .hd-lights{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:space-around;padding-top:14px;flex-wrap:wrap}',
+'.dd-lights .hd-lights::before{content:"";position:absolute;left:2%;right:2%;top:18px;height:12px;border-top:1.5px solid rgba(140,96,58,.4);border-radius:50%}',
+'.dd-lights .hd-lights i{width:9px;height:11px;border-radius:50% 50% 45% 45%;background:radial-gradient(circle at 35% 30%,#fff3cf,var(--hm-brass));box-shadow:0 0 9px rgba(255,196,110,.8);position:relative;top:14px;z-index:1}',
+'.dd-lights .hd-lights i:nth-child(3n){background:radial-gradient(circle at 35% 30%,#ffe2d2,var(--hm-clay))}',
+'.dd-lights .hd-lights i:nth-child(4n){background:radial-gradient(circle at 35% 30%,#eef3d8,var(--hm-moss))}',
+'@media (prefers-reduced-motion:no-preference){.dd-lights .hd-lights i{animation:ibHdBulb 3.4s ease-in-out infinite}}',
+'.dd-lights .hd-lights i:nth-child(2n){animation-delay:.7s}.dd-lights .hd-lights i:nth-child(3n){animation-delay:1.4s}',
+'@keyframes ibHdBulb{0%,100%{opacity:.62;box-shadow:0 0 5px rgba(255,196,110,.5)}50%{opacity:1;box-shadow:0 0 13px rgba(255,196,110,.95)}}',
+'body.ib-reduce .dd-lights .hd-lights i{animation:none!important;opacity:.9}',
+'.dd-lights .hd-lights b{position:absolute;bottom:8px;font-family:var(--serif);font-style:italic;font-size:.7rem;color:var(--tx3);font-weight:400}',
+'.deco-w.dd-corner{background:none;border:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}',
+'.dd-corner .hd-corner{position:absolute;inset:0}',
+'.dd-corner .hd-corner i{position:absolute;font-style:normal;font-size:1.5rem;color:var(--hm-red);left:12%;top:14%;transform:rotate(-14deg);text-shadow:0 2px 5px rgba(120,80,50,.2)}',
+'.dd-corner .hd-corner i:nth-child(2){left:auto;right:14%;top:auto;bottom:16%;font-size:1.25rem;color:var(--hm-moss);transform:rotate(12deg)}',
+'.dd-corner .hd-corner span{position:absolute;bottom:8%;left:12%;font-family:var(--serif);font-style:italic;font-size:.66rem;color:var(--tx3)}',
+'body.theme-infernal .deco-w.dd-memo{background:#5a4634;color:#f6e6cf}',
+'body.theme-infernal .deco-w.dd-sunlight{background:radial-gradient(80% 70% at 12% 0%,rgba(224,150,80,.34),transparent 70%),linear-gradient(160deg,#3a2a25,#2b1e1b)}',
+'/* 装修卡：复用设置页既有的 set-card / tog / sw2 / uvseg，不引新组件 */',
+'#hd-card .hd-4{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:4px}',
+'#hd-card .hd-4 .tog{padding:6px 0}',
+'#hd-card .hd-4 .tog-s{font-size:.66rem;line-height:1.4}'
+].join('\n');
+
+function E(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function cfg(){try{return (typeof _mp!=='undefined'&&_mp&&_mp.home)||{}}catch(e){return {}}}
+function on(k,def){var v=cfg()[k];return typeof v==='boolean'?v:(def!==false)}
+function style(){var s=String(cfg().style||'');return ['花房','夜灯','暖木','奶油'].indexOf(s)>=0?s:''}
+var SC={'':'','花房':'home-style-flower','夜灯':'home-style-lamp','暖木':'home-style-wood','奶油':'home-style-cream'};
+var LAYER={wallpaper:1,sunlight:1,shelf:2,rug:2,cork:2,vase:3,frames:3,memo:3,lights:4,corner:4,aurora:4};
+var LNAME={1:'背景 · 光与墙',2:'家具 · 木与布',3:'摆件 · 生活痕迹',4:'前景 · 会动的'};
+function layerOf(d){return LAYER[d&&d.kind]||3}
+function quota(l){var c=Number(cfg().cap)||8;return l===1?2:(l===2?3:(l===4?3:Math.max(4,Math.min(16,c))))}
+function inject(){var st=document.getElementById(ID);if(!st){st=document.createElement('style');st.id=ID;st.textContent=CSS}document.head.appendChild(st);return st}
+
+/* 家装层：四层各一块，不吃点击、不占网格 */
+function scene(){
+  var host=document.getElementById('sb-desk');if(!host)return;
+  var s=document.getElementById('ib-home-scene');
+  if(!s){s=document.createElement('div');s.id='ib-home-scene';s.setAttribute('aria-hidden','true');
+    s.innerHTML='<div data-hl="1"><i class="hs-wall" style="position:absolute;inset:0"></i><i class="hs-sun" style="position:absolute;inset:0"></i><i class="hs-lamp" style="position:absolute;inset:0"></i></div>'
+      +'<div data-hl="2"><i class="hs-wood" style="position:absolute;inset:0"></i></div>'
+      +'<div data-hl="3"><i class="hs-grain" style="position:absolute;inset:0"></i></div>'
+      +'<div data-hl="4"><i class="hs-string" style="position:absolute;inset:0"></i></div>';
+    host.insertBefore(s,host.firstChild)}
+  var st=style();
+  s.setAttribute('data-style',st||'noon');
+}
+
+/* 玄关双人位：数据都读项目里已有的一份，不另起炉灶 */
+function duoInfo(){
+  var me={u:'',n:''},fr={u:'',n:''},fid='';
+  try{if(_about){me.n=_about.name||'你';me.u=(typeof _pfAvatar==='function'?_pfAvatar(_about):(_about.avatar||''))||''}}catch(e){}
+  try{var cs=(Array.isArray(_cfgs)?_cfgs:[]).filter(function(c){return c&&c.id&&!c._group});
+    fid=String((_mp&&_mp.ui&&_mp.ui.heroFid)||'');
+    var c=fid?cs.filter(function(x){return x.id===fid})[0]:null;if(!c)c=cs[0];
+    if(c){fr.n=(typeof cfgName==='function'?cfgName(c):(c.name||c.id))||'TA';fr.u=(typeof _pfAvatar==='function'?_pfAvatar(c):(c.avatar||''))||'';fid=c.id}
+    else fr.n='InternalBeyond'}catch(e){}
+  var ts=null;try{ts=(typeof _hmTs==='function')?_hmTs(fid):null}catch(e){}
+  var days=null,date='';
+  if(ts){var t0=new Date();t0.setHours(0,0,0,0);var b=new Date(ts),b0=new Date(b.getFullYear(),b.getMonth(),b.getDate());
+    days=Math.max(0,Math.round((t0-b0)/86400000));date=(b.getFullYear())+'.'+('0'+(b.getMonth()+1)).slice(-2)+'.'+('0'+b.getDate()).slice(-2)}
+  return {me:me,fr:fr,days:days,date:date,loading:ts===undefined};
+}
+function porch(){
+  var host=document.getElementById('sb-desk');if(!host)return;
+  var p=document.getElementById('ib-porch');
+  if(!p){p=document.createElement('div');p.className='wgt dk-full ib-porch';p.id='ib-porch';p.setAttribute('data-dk','porch');p.setAttribute('data-home','1');p.setAttribute('aria-label','玄关双人位');
+    var hero=host.querySelector('[data-dk="hero"]');
+    if(hero&&hero.nextSibling)host.insertBefore(p,hero.nextSibling);else host.insertBefore(p,host.children[1]||null)}
+  paint();
+}
+function paint(){
+  var p=document.getElementById('ib-porch');if(!p)return;
+  var d=duoInfo();
+  var av=function(o){return o.u?' style="background-image:url(&quot;'+E(o.u)+'&quot;)"':''};
+  var ini=function(o){return E(String(o.n||'?').trim().charAt(0))||'?'};
+  var duo='<div class="ip-c ip-duo"><div class="ip-lab">我们俩</div><div class="ip-ava"><span class="ip-av"'+av(d.me)+'>'+(d.me.u?'':ini(d.me))+'</span><span class="ip-h">♥</span><span class="ip-av"'+av(d.fr)+'>'+(d.fr.u?'':ini(d.fr))+'</span></div>'
+    +'<div class="ip-nm">'+E(d.me.n)+' &amp; '+E(d.fr.n)+'</div>'
+    +'<div class="ip-days">'+(d.loading?'…':(d.days===null?'—':d.days))+'<small>'+(d.days===1?'day':'days')+'</small></div></div>';
+  var meet='<div class="ip-c ip-meet"><div class="ip-lab">相遇那天</div><div class="ip-mbig">'+(d.date||'—')+'</div><div class="ip-msub">'+(d.days===null?'还没记下':'在一起的第 '+(d.days+1)+' 天')+'</div></div>';
+  var nt=window._IBHD_NOTE||{};
+  var note='<div class="ip-c ip-note"><div class="ip-lab">TA 留的便笺</div><div class="ip-tx">'+E(nt.body||'等你回来，把今天讲给我听。')+'</div><div class="ip-by">— '+E(nt.by||'TA')+'</div></div>';
+  var ph=window._IBHD_PHOTO||'';
+  var photo='<div class="ip-c ip-photo">'+(ph?'<div class="ip-img" style="background-image:url(&quot;'+E(ph)+'&quot;)"></div>':'')+'<div class="ip-cap">最近的一张</div></div>';
+  var html='<div class="ip-in">'+duo+meet+note+photo+'</div>';
+  if(p._h!==html){p.innerHTML=html;p._h=html}
+}
+function refresh(){
+  paint();
+  try{if(typeof dbGetAll==='function')dbGetAll('calNotes').then(function(a){
+    var rows=(a||[]).filter(function(n){return n&&(n.body||n.text)}).sort(function(x,y){return (y.ts||y.created||0)-(x.ts||x.created||0)});
+    var n=rows[0];window._IBHD_NOTE=n?{body:String(n.body||n.text||'').slice(0,90),by:n.aiName||'TA'}:{};paint();
+  },function(){})}catch(e){}
+  try{var G=window._ibGal;if(G&&typeof G.list==='function')G.list().then(function(a){
+    var r=(a||[])[0];if(!r)return;
+    var f=(typeof G.full==='function')?G.full(r):(r.url||r.dataUrl||'');
+    Promise.resolve(f).then(function(u){if(u){window._IBHD_PHOTO=String(u);paint()}},function(){});
+  },function(){})}catch(e){}
+}
+
+/* Visual → Home → 装修：预设、四层、摆件上限、一键摆一摆 */
+function row(){
+  try{var host=document.getElementById('sec-visual-main');if(!host||document.getElementById('hd-card'))return;
+    var d=document.createElement('div');d.className='set-card';d.id='hd-card';
+    d.innerHTML='<div class="sc-t">Home — 装修</div>'
+      +'<div class="uvrow"><div class="uvr-h"><label>家装预设</label></div><div class="uvseg" id="hd-style">'
+      +'<button data-hs="">午后客厅</button><button data-hs="花房">花房</button><button data-hs="夜灯">夜灯</button><button data-hs="暖木">暖木小屋</button><button data-hs="奶油">奶油</button></div></div>'
+      +'<div class="hd-4" id="hd-layers">'
+      +['paper','wood','trinket','front'].map(function(k,i){return '<div class="tog"><div class="tog-m"><div class="tog-t">'+LNAME[i+1]+'</div><div class="tog-s">'+['墙纸与夕照／台灯光','木搁板、地毯、软木墙','干花瓶、相框墙、冰箱贴','灯串、贴纸角、极光'][i]+'</div></div><div class="sw2" data-hl="'+k+'"></div></div>'}).join('')
+      +'</div>'
+      +'<div class="uvrow" style="margin-top:10px"><div class="uvr-h"><label>摆件数量上限</label></div><div class="uvseg" id="hd-cap">'
+      +'<button data-hc="4">少一点 · 4</button><button data-hc="8">适中 · 8</button><button data-hc="12">多一点 · 12</button><button data-hc="16">满满的 · 16</button></div></div>'
+      +'<div class="uvrow last" style="margin-top:8px"><button class="btn wide" id="hd-seed">✿ 一键摆一摆</button></div>'
+      +'<p class="hint" style="margin:10px 0 0">玄关双人位读你和 TA 的名片、相伴天数、TA 最近写的便笺与相册里最近一张图，都会跟着数据变。家装件在 Deco 里可编辑、可拖动、可删，配置随备份同步两端。也可以直接对水水说「把家装成花房」「灯串打开」「摆件多一点」「玄关收起来」，改完逐条回显、可撤销。</p>';
+    var hw=document.getElementById('hw-card');
+    if(hw)host.insertBefore(d,hw.nextSibling);else host.insertBefore(d,host.firstChild);
+    d.addEventListener('click',function(ev){
+      var b=ev.target.closest('button[data-hs],button[data-hc],.sw2[data-hl]');if(!b)return;
+      (async function(){try{await loadMP()}catch(e){}_mp.home=_mp.home||{};
+        if(b.dataset.hs!==undefined)_mp.home.style=b.dataset.hs;
+        else if(b.dataset.hc!==undefined)_mp.home.cap=parseInt(b.dataset.hc,10)||8;
+        else if(b.dataset.hl){var k=b.dataset.hl;_mp.home[k]=!on(k,true)}
+        try{await saveMP()}catch(e){}
+        apply();if(typeof toast==='function')toast('家装已更新');
+      })();
+    });
+    var sd=document.getElementById('hd-seed');if(sd)sd.addEventListener('click',function(){seed()});
+  }catch(e){}}
+function rowSync(){
+  try{var d=document.getElementById('hd-card');if(!d)return;
+    d.querySelectorAll('button[data-hs]').forEach(function(b){b.classList.toggle('on',(b.dataset.hs||'')===style())});
+    d.querySelectorAll('button[data-hc]').forEach(function(b){b.classList.toggle('on',parseInt(b.dataset.hc,10)===(Number(cfg().cap)||8))});
+    ['paper','wood','trinket','front'].forEach(function(k){var t=d.querySelector('.sw2[data-hl="'+k+'"]');if(t&&typeof sw2==='function')sw2(t,on(k,true))});
+  }catch(e){}}
+
+/* 一键摆一摆：按四层配额往现有 Deco 里追加家装件，仍走原来的备份与拖动体系 */
+async function seed(){
+  try{await loadMP()}catch(e){}
+  if(!_mp)return;
+  _mp.home=_mp.home||{};var arr=(Array.isArray(_mp.deskDeco)?_mp.deskDeco:[]).slice();
+  var KINDS=[['wallpaper','third'],['sunlight','third'],['shelf','half'],['rug','half'],['cork','third'],['vase','third'],['frames','half'],['memo','third'],['lights','full'],['corner','third'],['aurora','half']];
+  var added=0,seen={};arr.forEach(function(x){if(x&&x.kind)seen[x.kind]=1});
+  KINDS.forEach(function(p){
+    if(seen[p[0]]||arr.length>=24)return;
+    var l=layerOf({kind:p[0]}),n=arr.filter(function(x){return layerOf(x)===l}).length;
+    if(n>=quota(l))return;
+    arr.push({id:'hd'+Date.now().toString(36)+Math.floor(Math.random()*1e5).toString(36),kind:p[0],imgs:[],img:'',text:p[0]==='memo'?'记得吃饭':'',who:'duo',fid:'',size:p[1],page:1});
+    seen[p[0]]=1;added++;
+  });
+  _mp.deskDeco=arr;try{await saveMP()}catch(e){}
+  try{if(typeof _deskDecoDraw==='function')_deskDecoDraw()}catch(e){}
+  try{if(typeof _ddListDraw==='function')_ddListDraw()}catch(e){}
+  apply();
+  if(typeof toast==='function')toast(added?('摆好啦，添了 '+added+' 件'):'已经摆满了，去 Deco 里删几件再来');
+  return added;
+}
+
+function apply(){
+  try{var b=document.body;
+    ['home-style-flower','home-style-lamp','home-style-wood','home-style-cream'].forEach(function(c){b.classList.remove(c)});
+    var sc=SC[style()];if(sc)b.classList.add(sc);
+    ['paper','wood','trinket','front'].forEach(function(k,i){b.classList.toggle('home-l'+(i+1),on(k,true))});
+    b.classList.toggle('home-porch',on('on',true));
+    inject();scene();porch();row();rowSync();
+  }catch(e){}
+}
+function hook(){
+  /* 水水改 home.* 后会走 applyAll → _uiApply，这里挂一层把家装层重新贴好 */
+  try{var u=window._uiApply;if(typeof u==='function'&&!u._hd){var w=async function(){var r=await u.apply(this,arguments);try{apply()}catch(e){}return r};w._hd=1;window._uiApply=w}}catch(e){}
+  /* 装修开关改变挂件显隐后，让桌面引擎重铺一次（异步，避免和 _uiApply 互相递归） */
+  try{var f=window._deskDecoDraw;if(typeof f==='function'&&!f._hd){var w2=function(){var r=f.apply(this,arguments);try{setTimeout(function(){try{if(typeof deskApplyLayout==='function')deskApplyLayout()}catch(e){}},0)}catch(e){}return r};w2._hd=1;window._deskDecoDraw=w2}}catch(e){}
+}
+function boot(){inject();apply();hook();refresh();setTimeout(refresh,650);setTimeout(refresh,2200)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(boot,0)});else setTimeout(boot,0);
+window.IBHomeDeco={apply:apply,refresh:refresh,seed:seed,cfg:cfg,layerOf:layerOf,quota:quota};
+})();
+</script>
+
+
 </body>
 </html>
