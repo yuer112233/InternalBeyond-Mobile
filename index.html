@@ -52704,20 +52704,27 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       SKEY='ib_nudge_suffix',      /* 用户侧：我拍 TA 的后缀，只有用户能改 */
       CKEY='ib_nudge_ai_config',   /* 角色侧：角色可写的配置字段 {nudgeSuffix,ver,ts} */
       QKEY='ib_nudge_outbox',      /* 待下发动作指令队列，供系统轮询消费 */
+      KKEY='ib_nudge_seen',        /* 已处理指令签名（持久化，跨刷新/重画不再补发） */
       FKEY='ib_nudge_feed',CAP=40;
-  /* 结构化动作指令：一行 JSON，前后用方括号包住，落库前剥离、绝不当文字显示 */
-  var ACT=/\[IB_ACTION\]([\s\S]*?)\[\/IB_ACTION\]/;
-  var ACT_G=/\[IB_ACTION\]([\s\S]*?)\[\/IB_ACTION\]/g;
-  /* 兼容上一版的纯标记：归一成 {"type":"nudge"} payload，不再由前端硬编码触发 */
-  var MARK_ONE=/\[\[拍一拍\]\]|\[拍一拍\]|【拍一拍】|\[拍了拍\]|【拍了拍】/;
-  var MARK_ANY=/\[\[拍一拍\]\]|\[拍一拍\]|【拍一拍】|\[拍了拍\]|【拍了拍】/g;
+  /* 结构化动作指令：必须独占一行、长度受限、且是合法 JSON。
+     行级限制很关键：NOTE 里给了格式示例，模型偶尔会复述示例，宽松匹配会把示例
+     当成真指令批量触发（一次冒出四五条拍一拍就是这么来的）。 */
+  var ACT_SRC='(?:^|\\n)[ \\t]*\\[IB_ACTION\\]([\\s\\S]{0,600}?)\\[\\/IB_ACTION\\][ \\t]*(?=\\n|$)';
+  var ACT_STRIP_SRC='(?:^|\\n)[ \\t]*\\[IB_ACTION\\][\\s\\S]{0,600}?\\[\\/IB_ACTION\\][ \\t]*(?=\\n|$)';
+  var ACT_LINE=new RegExp(ACT_STRIP_SRC);
+  function actRe(){return new RegExp(ACT_SRC,'g')}
+  function actStripRe(){return new RegExp(ACT_STRIP_SRC,'g')}
+  /* 兼容上一版的纯标记同样要求独占一行，普通聊天里的「拍一拍」不再误命中 */
+  var MARK_SRC='(?:^|\\n)[ \\t]*(?:\\[\\[拍一拍\\]\\]|\\[拍一拍\\]|【拍一拍】|\\[拍了拍\\]|【拍了拍】)[ \\t]*(?=\\n|$)';
+  var MARK_LINE=new RegExp(MARK_SRC);
+  function markStripRe(){return new RegExp(MARK_SRC,'g')}
   var NOTE='\n\n【拍一拍 · 动作指令】拍不拍、什么时候拍、拍哪里，都由你自己决定：\n'
-    +'想拍对方时，在回复正文里单独写一行：\n[IB_ACTION]{"type":"nudge"}[/IB_ACTION]\n'
-    +'想给自己换个拍的后缀（也就是写你自己的配置字段）时写：\n[IB_ACTION]{"type":"config","nudgeSuffix":"的肩膀"}[/IB_ACTION]\n'
-    +'拍的时候也可以当场指定后缀：[IB_ACTION]{"type":"nudge","suffix":"的头"}[/IB_ACTION]\n'
-    +'这些是给界面的动作指令，等价于调用了一次接口；指令会被剥离，不会作为文字显示，\n'
+    +'想拍对方时，在回复正文里单独写一行：[IB_ACTION]{"type":"nudge"}[/IB_ACTION]\n'
+    +'想给自己换个拍的后缀（写你自己的配置字段）时写：[IB_ACTION]{"type":"config","nudgeSuffix":"的肩膀"}[/IB_ACTION]\n'
+    +'这两行只是格式说明，不要在回复里复述它们、不要解释指令、不要包进代码块。\n'
+    +'只有你真的想拍的时候才写，且每条回复最多写一条；指令会被界面剥离，不会作为文字显示，\n'
     +'界面收到后会播放头像抖动和轻震动，并插入一条居中的系统提示。\n'
-    +'不要解释指令、不要包进代码块、不要变形；每条回复最多一条，只在打招呼、逗一下、撒娇、回拍这类合适的时候偶尔用；正常该怎么回还怎么回，正文照写。';
+    +'只在打招呼、逗一下、撒娇、回拍这类合适的时候偶尔用；正常该怎么回还怎么回，正文照写。';
   var box=document.getElementById('cv-msgs');if(!box)return;
 
   /* ===== 工具库：useDoubleTap（双击检测 Hook 的原生等价实现） ===== */
@@ -52736,6 +52743,32 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   /* ===== 本机存取：系统提示 / 用户后缀 / 角色配置 ===== */
   function read(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v}catch(e){return d}}
   function write(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+  /* 已处理指令签名：持久化，防止刷新 / 上游重画 / 轮询把同一批指令再播一遍 */
+  function seenMap(){var o=read(KKEY,null);return (o&&typeof o==='object'&&!Array.isArray(o))?o:{}}
+  function seenHas(k){return !!seenMap()[k]}
+  function seenMark(k){
+    var o=seenMap();o[k]=Date.now();
+    var ks=Object.keys(o);
+    if(ks.length>240){ks.sort(function(a,b){return (o[a]||0)-(o[b]||0)});for(var i=0;i<ks.length-160;i++)delete o[ks[i]]}
+    write(KKEY,o);
+  }
+  function fp(s){var h=5381,t=String(s||'').slice(0,2000);for(var i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return (h>>>0).toString(36)}
+  /* 一次性清理历史误触发留下的重复系统提示：同来源/同文本只留最早一条，
+     相邻 2.5 秒内产生的同文本 AI 提示也合并（就是「一次冒出四五个」的那批） */
+  function cleanItems(){
+    var a=items(),out=[],last=null,changed=false;
+    a.forEach(function(it){
+      if(!it||typeof it!=='object'){changed=true;return}
+      if(it.by==='ai'){
+        var k='ai|'+(it.src||'')+'|'+(it.text||'');
+        var dup=out.some(function(x){return x.by==='ai'&&('ai|'+(x.src||'')+'|'+(x.text||''))===k});
+        if(dup){changed=true;return}
+        if(last&&last.by==='ai'&&last.text===it.text&&Math.abs((it.ts||0)-(last.ts||0))<2500){changed=true;return}
+      }
+      out.push(it);last=it;
+    });
+    if(changed)saveItems(out);
+  }
   /* 我拍 TA 的后缀：只有用户能改（沿用旧键，老数据不丢） */
   function suffix(){return String(read(SKEY,'')||'').slice(0,40)}
   function setSuffix(v){write(SKEY,String(v||'').slice(0,40))}
@@ -52791,6 +52824,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     if(!payload||typeof payload!=='object')return null;
     payload=Object.assign({type:'nudge'},payload);
     if(payload.type!=='nudge'&&payload.type!=='config')return null;
+    if(payload.sig&&seenHas(payload.sig))return null;/* 已处理过的指令不再下发 */
     payload.id=payload.id||('a'+Date.now()+'-'+(++_seq));
     payload.src=payload.src||src||'';
     payload.ts=payload.ts||Date.now();
@@ -52801,38 +52835,49 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   IBActions.emit=emit;IBActions.EVENT=ACT_EVENT;
   function outbox(){var a=read(QKEY,[]);return Array.isArray(a)?a:[]}
   function saveOutbox(a){write(QKEY,a.slice(-40))}
+  /* 指令是即时动作，不允许跨会话补发：启动时清掉残留的待下发队列 */
+  try{saveOutbox([])}catch(e){}
   /* 动作指令入队：给「这边下发」留一条通道，由系统轮询消费 */
   IBActions.queue=function(p,src){
+    if(p&&p.sig&&seenHas(p.sig))return outbox().length;
     var a=outbox();a.push(Object.assign({id:'a'+Date.now()+'-'+(++_seq),src:src||'poll'},p||{}));
     saveOutbox(a);return a.length;
   };
   /* 系统轮询：检测到待下发队列非空 → 逐条下发 payload */
   IBActions.poll=function(){
     var a=outbox();if(!a.length)return 0;saveOutbox([]);
-    a.forEach(function(p){try{emit(p,p.src||'poll')}catch(e){}});
-    return a.length;
+    var n=0;
+    a.forEach(function(p){try{if(!p||(p.sig&&seenHas(p.sig)))return;emit(p,p.src||'poll');n++}catch(e){}});
+    return n;
   };
   /* 主动触发的事件钩子：角色发消息 / 系统轮询 / 流式兜底时调用。
-     检测到的「特定状态」＝ 文本里含动作指令（或兼容旧标记）→ 归一成 payload 下发 */
+     检测到的「特定状态」＝ 文本里含「独占一行的合法动作指令」→ 归一成 payload 下发。
+     同一条回复里同类型指令只认第一条，且带持久化签名，杜绝一次冒出好几条。 */
   IBActions.hook=function(source,text,meta){
-    var s=String(text||''),found=[];
-    s.replace(ACT_G,function(_,raw){
-      try{var p=JSON.parse(String(raw).trim());if(p&&typeof p==='object'&&!Array.isArray(p))found.push(p)}catch(e){}
-      return '';
-    });
-    if(MARK_ONE.test(s.replace(ACT_G,'')))found.push({type:'nudge'});/* 旧标记归一 */
+    var s=String(text||''),found=[],byType={},re=actRe(),m;
+    while((m=re.exec(s))){
+      try{
+        var p=JSON.parse(String(m[1]).trim());
+        if(!p||typeof p!=='object'||Array.isArray(p))continue;
+        if(p.type!=='nudge'&&p.type!=='config')continue;
+        if(byType[p.type])continue;
+        byType[p.type]=1;found.push(p);
+      }catch(e){}
+    }
+    if(!byType.nudge&&MARK_LINE.test(s.replace(actStripRe(),'')))found.push({type:'nudge'});/* 旧标记归一 */
     if(!found.length)return found;
-    meta=meta||{};var out=[];
+    meta=meta||{};var out=[],hs=fp(s);
     found.forEach(function(p){
       var q=Object.assign({},p,{src:source||'message',by:'ai'});
       if(meta.id)q.srcId=meta.id;      /* 消息 id：系统提示锚点 + 幂等键 */
       if(meta.key)q.key=meta.key;
       if(meta.name)q.name=meta.name;
-      /* 「这边下发」：入队 → 系统轮询消费 → emit 广播 payload 给前端 */
+      q.sig=(meta.id||'')+'|'+(q.type||'')+'|'+hs;
+      if(seenHas(q.sig))return;
       IBActions.queue(q,source||'message');
       out.push(q);
     });
-    try{IBActions.poll()}catch(e){}
+    if(out.length)try{IBActions.poll()}catch(e){}
     return out;
   };
   /* 系统轮询定时器（模拟后端动作指令下发）；页面回到前台立刻补一轮 */
@@ -52897,9 +52942,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   try{
     if(typeof MutationObserver!=='undefined')new MutationObserver(function(){
       if(_moT)clearTimeout(_moT);
-      _moT=setTimeout(function(){try{scanMarks();checkRestore()}catch(e){}},0);
+      _moT=setTimeout(function(){try{scanMarks();checkRestore()}catch(e){}},80);
     }).observe(box,{childList:true,subtree:true,characterData:true});
   }catch(e){}
+  try{cleanItems()}catch(e){}/* 清掉历史误触发攒下的重复提示 */
   setTimeout(function(){try{scanMarks();restore()}catch(e){}},1200);
 
   /* ===== 让 TA 学会自己下发动作指令、自己写配置：聊天请求里补协议与「刚被拍」事件回传 ===== */
@@ -52938,8 +52984,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     if(typeof _origSA==='function'&&!_origSA._ibNudge){
       var _wSA=function(){
         var a=Array.prototype.slice.call(arguments),cfg=a[0],ctx=a[4],raw=String(a[1]||'');
-        var has=ACT.test(raw)||MARK_ONE.test(raw);
-        if(has)a[1]=raw.replace(ACT_G,'').replace(MARK_ANY,'').replace(/\n{3,}/g,'\n\n').replace(/^\n+|\n+$/g,'');
+        var has=ACT_LINE.test(raw)||MARK_LINE.test(raw);
+        if(has)a[1]=raw.replace(actStripRe(),'').replace(markStripRe(),'').replace(/\n{3,}/g,'\n\n').replace(/^\n+|\n+$/g,'');
         return Promise.resolve(_origSA.apply(this,a)).then(function(am){
           if(has){
             var key='';try{key=(typeof _keyOf==='function')?_keyOf(cfg.id,String((ctx&&ctx.myThread&&ctx.myThread.id)||(am&&am.threadId)||'')):convKey()}catch(e){key=convKey()}
@@ -52973,36 +53019,52 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   function dispatch(ev){
     var p=(ev&&ev.detail)?ev.detail:ev;
     if(!p||typeof p!=='object')return null;
-    /* 幂等：同一条指令可能被 saveAi / DOM 兜底 / 轮询重复下发；
-       有消息 id 时按「消息 + 指令类型」去重，无锚点预览按 payload id 去重 */
-    var k=p.srcId?(p.srcId+':'+(p.type||'')):(p.id||'');
-    if(k){if(_seen[k])return null;_seen[k]=1;if(Object.keys(_seen).length>300)_seen={}}
+    /* 幂等：有消息 id 时以「消息 + 指令类型」为权威键，否则用持久化签名；
+       不论 saveAi / DOM 兜底 / 轮询的签名是否一致，都只播放一次 */
+    var k=p.srcId?(p.srcId+':'+(p.type||'')):(p.sig||p.id||'');
+    if(k){if(seenHas(k)||_seen[k])return null;_seen[k]=1;if(Object.keys(_seen).length>300)_seen={};seenMark(k)}
+    if(p.sig&&p.sig!==k)seenMark(p.sig);
     if(p.type==='config')return writeConfig(p.config||p,{by:p.by||'ai'});
     if(p.type!=='nudge')return null;
     var suf=(p.suffix!=null)?String(p.suffix).slice(0,40):((p.config&&p.config.nudgeSuffix!=null)?String(p.config.nudgeSuffix).slice(0,40):aiSuffix());
-    return aiNudge({id:p.srcId||'',after:p.srcId||p.src||anchor(),key:p.key||convKey(),
-      name:p.name||aiName(),suf:suf,text:p.text||''});
+    return aiNudge({id:p.srcId||'',after:p.after||p.srcId||p.src||anchor(),key:p.key||convKey(),
+      name:p.name||aiName(),suf:suf,text:p.text||'',force:p.force});
   }
   window.addEventListener(ACT_EVENT,dispatch);
   /* 角色主动拍我：只由 dispatch 调用（即前端收到动作指令 payload 之后） */
   function aiNudge(o){
     o=o||{};var src=o.id||'';
-    if(src){var a=items();for(var i=0;i<a.length;i++)if(a[i].by==='ai'&&a[i].src===src)return null}
+    var a=items();
+    for(var i=0;i<a.length;i++)if(a[i].by==='ai'&&src&&a[i].src===src)return null;
+    /* 无稳定消息锚点的散兵指令（旧数据 / 队列残留）1.5 秒内只认第一条，
+       防止一批不同签名的 payload 连着冒出好几条 */
+    if(!src&&!o.force){var now=Date.now();
+      for(var j=0;j<a.length;j++)if(a[j].by==='ai'&&Math.abs((a[j].ts||0)-now)<1500)return null}
     var name=o.name||aiName(),suf=(o.suf!=null)?o.suf:aiSuffix(),key=o.key||convKey();
+    var text=textAi(name,suf,o.text),dk='ai|'+src+'|'+(o.after||'')+'|'+text;
+    if(seenHas(dk))return null;seenMark(dk);
     var it={id:'n'+Date.now()+Math.random().toString(36).slice(2,6),by:'ai',key:key,
-      after:o.after||src||anchor(),src:src,text:textAi(name,suf,o.text),name:name,suf:suf,ts:Date.now()};
+      after:o.after||src||anchor(),src:src,text:text,name:name,suf:suf,ts:Date.now()};
     var b=items();b.push(it);saveItems(b);
     mount(it);
     if(key===convKey()){shakeUser();IBUtil.vibrate(15);tail()}
     return it;
   }
-  /* 从文本节点里摘掉指令 / 旧标记，保住 <p>/<li> 结构（流式 / 旧数据兜底） */
+  /* 从文本节点里摘掉「独占一行」的指令 / 旧标记，保住 <p>/<li> 结构（流式 / 旧数据兜底） */
   function stripText(el){
     var w=document.createTreeWalker(el,4/*NodeFilter.SHOW_TEXT*/,null,false),ns=[],n;
-    while(n=w.nextNode())if(ACT.test(n.nodeValue)||MARK_ONE.test(n.nodeValue))ns.push(n);
-    ns.forEach(function(x){x.nodeValue=x.nodeValue.replace(ACT_G,'').replace(MARK_ANY,'')});
+    while(n=w.nextNode())if(ACT_LINE.test(n.nodeValue)||MARK_LINE.test(n.nodeValue))ns.push(n);
+    ns.forEach(function(x){x.nodeValue=x.nodeValue.replace(actStripRe(),'').replace(markStripRe(),'')});
     if(ns.length){var ps=el.querySelectorAll('p,li,blockquote');
       for(var i=ps.length-1;i>=0;i--)if(!String(ps[i].textContent||'').trim()&&!ps[i].querySelector('*'))ps[i].remove()}
+  }
+  /* 块级元素按行拼文本：Markdown 渲染成 <p> 后 textContent 不会自带换行，
+     行级指令正则需要一个「行首」才能命中 */
+  function blockText(el){
+    var ns=el.querySelectorAll('p,li,blockquote,h1,h2,h3,h4,pre');
+    if(!ns.length)return String(el.textContent||'');
+    var a=[];for(var i=0;i<ns.length;i++)a.push(String(ns[i].textContent||''));
+    return a.join('\n');
   }
   var _scanning=false;
   function scanMarks(){
@@ -53010,8 +53072,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     try{
       var list=box.querySelectorAll('.mrow .m[data-id] .m-text');
       for(var i=0;i<list.length;i++){
-        var el=list[i],s=String(el.textContent||'');
-        if(!ACT.test(s)&&!MARK_ONE.test(s))continue;
+        var el=list[i],s=blockText(el);
+        if(!ACT_LINE.test(s)&&!MARK_LINE.test(s))continue;
         var row=el.closest('.mrow');if(row&&row.classList.contains('user'))continue;
         var bub=row?row.querySelector('.m[data-id]'):null,mid=bub?bub.dataset.id:'';
         stripText(el);
@@ -53040,7 +53102,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       document.getElementById('ib-nudge-try').addEventListener('click',function(){
         try{closeSheets()}catch(e){}
         /* 走同一条动作指令链路：下发 payload → 前端接收 → 抖动 + 震动 + 提示 */
-        IBActions.emit({type:'nudge',key:convKey(),name:aiName()},'preview');
+        IBActions.emit({type:'nudge',key:convKey(),name:aiName(),force:1,after:'preview-'+Date.now(),sig:'preview-'+Date.now()+Math.random().toString(36).slice(2,5)},'preview');
       });
     }
     document.getElementById('ib-nudge-in').value=suffix();
