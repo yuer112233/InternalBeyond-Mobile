@@ -9295,7 +9295,7 @@ var IBApps=(function(){
       storage:{get:function(k){return _st.get(id,k)},set:function(k,v){return _st.set(id,k,v)},remove:function(k){return _st.remove(id,k)},list:function(){return _st.list(id)},clear:function(){return _st.clear(id)}},
       play:{current:function(){return window.IBPlayMem?window.IBPlayMem.current(id,def.name):null},load:function(){return window.IBPlayMem?window.IBPlayMem.load(id,def.name):null},save:function(state,summary){return window.IBPlayMem?window.IBPlayMem.save(id,def.name,state,summary):null},ask:function(event,opts){if(!window.IBPlayMem)throw new Error('共同游玩底座未就绪');return window.IBPlayMem.ask(id,def.name,event,opts)},history:function(){return window.IBPlayMem?window.IBPlayMem.history(id,def.name):[]}},
       chat:{
-        current:function(){return _cfgBrief(typeof _activeCfg!=='undefined'?_activeCfg:null)},
+        current:function(){return _cfgBrief((window.IBPlayMem&&window.IBPlayMem.cfg)?window.IBPlayMem.cfg():((typeof _activeCfg!=='undefined')?_activeCfg:null))},
         list:async function(){var out=(_cfgs||[]).map(function(c){return {id:c.id,name:cfgName(c),isGroup:false}});try{(await dbGetAll('groups')).forEach(function(g){out.push({id:g.id,name:g.name||'群聊',isGroup:true})})}catch(e){}return out},
         open:async function(cid){var c=(_cfgs||[]).find(function(a){return a.id===cid});if(!c){try{var g=await dbGet('groups',cid);if(g)c=groupAsCfg(g)}catch(e){}}if(!c)throw new Error('找不到这个对话');await openConv(c);_bgConv();return true},
         recent:function(n){return (typeof _msgs!=='undefined'&&_msgs?_msgs:[]).slice(-(Math.max(1,Math.min(50,n|0||10)))).map(function(m){return {id:m.id,role:m.role,content:String(m.content||''),thinking:String(m.thinking||''),senderName:m.senderName?_msgNmM(m,m.senderName):'',senderId:m.senderId||'',friendId:m.friendId||'',threadId:m.threadId||'',timestamp:m.timestamp||0,mark:m.mark?{kind:String(m.mark.kind||''),phase:String(m.mark.phase||''),label:String(m.mark.label||'')}:null,hasImg:!!(Array.isArray(m.images)&&m.images.length),quiet:!!m.ibQuiet,hidden:!!m.ibQuiet}})},/* 手机端：补 mark / senderId / friendId / threadId / hasImg；静默消息 quiet/hidden=true（主界面不渲染，仍进主线上下文） *//* 手机端：带 thinking（原生思考链存在 m.thinking） */
@@ -9418,7 +9418,7 @@ var IBApps=(function(){
 })();
 try{window.IBApps=IBApps}catch(e){}
 async function _ibAppMarkM(app,o){
-  o=o||{};const cfg=_activeCfg;if(!cfg)return '';
+  o=o||{};const cfg=(o.cfg||_activeCfg);if(!cfg)return '';
   const content=String(o.content||'').trim().slice(0,400);if(!content)return '';
   const um={id:'msg_'+Date.now()+'_k',role:'user',content:content,friendId:cfg.id,timestamp:Date.now(),mark:{app:String(app||''),kind:String(o.kind||app||'').slice(0,24),phase:String(o.phase||'').slice(0,24),label:String(o.label||'').slice(0,140)}};
   if(o.data&&typeof o.data==='object')um.mark.data=o.data;
@@ -53729,8 +53729,8 @@ window.IBHomeDeco={apply:apply,refresh:refresh,seed:seed,cfg:cfg,layerOf:layerOf
 </script>
 
 
-<script id="ib-home-space" src="apps/ib-home-space.js"></script>
-<script id="ib-app-pixel-home-inline" src="apps/ib-app-pixel-home-runtime.js"></script>
+<script src="apps/ib-home-space.js"></script>
+<script src="apps/ib-app-pixel-home-runtime.js"></script>
 <script id="ib-task-play-pack">
 (function(){
 'use strict';
@@ -53815,15 +53815,27 @@ window.IBPlayMem=(function(){
   var KEY='ib_play_v1',cache=null,busy={};
   async function load(){if(cache)return cache;try{var r=await dbGet('apiSettings',KEY);cache=(r&&r.v===1&&r.sessions)?r.sessions:{}}catch(e){cache={}}return cache}
   async function save(){try{await dbPut('apiSettings',{id:KEY,v:1,sessions:cache,updated:now()})}catch(e){}}
+  function playCfg(){
+    var c=typeof _activeCfg!=='undefined'?_activeCfg:null;
+    if(c&&!c._group)return c;
+    try{
+      var list=(typeof _cfgs!=='undefined'&&Array.isArray(_cfgs))?_cfgs:[];
+      var pin=window._ibPlayCfgId;
+      if(pin){var q=list.find(function(x){return x&&x.id===pin&&!x._group});if(q)return q}
+      var pick=list.find(function(x){return x&&!x._group&&x.apiKey})||list.find(function(x){return x&&!x._group});
+      if(pick){window._ibPlayCfgId=pick.id;return pick}
+    }catch(e){}
+    return null;
+  }
   function session(appId,appName,cfg){var k=playScope(cfg);return cache[k]&&cache[k][appId]||null}
   function blank(appId,appName,cfg){return{appId:appId,appName:appName,cfgId:cfgId(cfg),state:{},summary:'',lastSay:'',events:[],created:now(),updated:now()}}
   async function get(appId,appName,cfg){var d=await load(),k=playScope(cfg);if(!d[k])d[k]={};if(!d[k][appId])d[k][appId]=blank(appId,appName,cfg);return d[k][appId]}
-  async function current(appId,appName){var cfg=typeof _activeCfg!=='undefined'?_activeCfg:null;if(!cfg)return null;var s=await get(appId,appName,cfg);return{appId:appId,appName:appName,chat:{id:cfg.id,name:typeof cfgName==='function'?cfgName(cfg):(cfg.name||'TA')},state:clone(s.state),summary:s.summary,lastSay:s.lastSay,updated:s.updated}}
+  async function current(appId,appName){var cfg=playCfg();if(!cfg)return null;var s=await get(appId,appName,cfg);return{appId:appId,appName:appName,chat:{id:cfg.id,name:typeof cfgName==='function'?cfgName(cfg):(cfg.name||'TA')},state:clone(s.state),summary:s.summary,lastSay:s.lastSay,updated:s.updated}}
   async function loadState(appId,appName){var c=await current(appId,appName);return c?clone(c.state):null}
-  async function saveState(appId,appName,state,summary){var cfg=typeof _activeCfg!=='undefined'?_activeCfg:null;if(!cfg)throw new Error('先打开一位 TA 的对话');var d=await load(),k=playScope(cfg);if(!d[k])d[k]={};var s=d[k][appId]||blank(appId,appName,cfg);s.state=clone(state||{});if(summary)s.summary=String(summary).slice(0,500);s.updated=now();await save();return clone(s.state)}
-  async function history(appId,appName){var cfg=typeof _activeCfg!=='undefined'?_activeCfg:null;if(!cfg)return[];var s=await get(appId,appName,cfg);return clone(s.events||[])}
+  async function saveState(appId,appName,state,summary){var cfg=playCfg();if(!cfg)throw new Error('先打开一位 TA 的对话');var d=await load(),k=playScope(cfg);if(!d[k])d[k]={};var s=d[k][appId]||(d[k][appId]=blank(appId,appName,cfg));s.state=clone(state||{});if(summary)s.summary=String(summary).slice(0,500);s.updated=now();await save();return clone(s.state)}
+  async function history(appId,appName){var cfg=playCfg();if(!cfg)return[];var s=await get(appId,appName,cfg);return clone(s.events||[])}
   async function tail(cfg,thread){
-    var d=await load(),k=playScope(cfg),ss=d[k]||{},ids=Object.keys(ss).sort(function(a,b){return (ss[b].updatedAt||0)-(ss[a].updatedAt||0)}).slice(0,3);if(!ids.length)return'';
+    var d=await load(),k=playScope(cfg),ss=d[k]||{},ids=Object.keys(ss).sort(function(a,b){return ((ss[b].updated||ss[b].updatedAt||0)-(ss[a].updated||ss[a].updatedAt||0))}).slice(0,3);if(!ids.length)return'';
     var lines=['【共同游玩记忆】以下是你们正在玩或最近玩过的内容，回到主聊后也要自然记得：'];
     ids.forEach(function(id){var s=ss[id];if(!s)return;var st='';try{st=JSON.stringify(s.state||{})}catch(e){}if(st.length>900)st=st.slice(0,900)+'…';
       lines.push('- '+s.appName+'：'+(s.summary||s.lastSay||'一起留下了一些回忆')+(st?('｜状态 '+st):'')+(s.lastSay?('｜TA 上次说：'+s.lastSay):''));
@@ -53833,13 +53845,15 @@ window.IBPlayMem=(function(){
   }
   function parseJson(t){t=String(t||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');try{return JSON.parse(t)}catch(e){}var a=t.indexOf('{'),b=t.lastIndexOf('}');if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e2){}}return null}
   async function ask(appId,appName,event,opts){
-    opts=opts||{};var cfg=typeof _activeCfg!=='undefined'?_activeCfg:null;if(!cfg)throw new Error('先打开一位 TA 的对话');if(cfg._group)throw new Error('共同游玩目前只支持 1v1 对话');
+    opts=opts||{};var cfg=playCfg();if(!cfg)throw new Error('先打开一位 TA 的对话');if(cfg._group)throw new Error('共同游玩目前只支持 1v1 对话');
     var key=cfgId(cfg)+'|'+appId;if(busy[key])throw new Error('TA 正在回应上一次游玩，请稍等');
     busy[key]=true;var start=now();
+    var _prevCfg=(typeof _activeCfg!=='undefined')?_activeCfg:null,_prevThr=(typeof _activeThread!=='undefined')?_activeThread:null,_mounted=false;
     try{
+      if(_prevCfg!==cfg){try{_activeCfg=cfg;_activeThread=null;_mounted=true}catch(e){}}
       var s=await get(appId,appName,cfg),state=clone(s.state||{}),fields=Array.isArray(opts.fields)?opts.fields:Object.keys(state);
       var content='【共同游玩 · '+appName+'】\n事件：'+String(event||'').slice(0,800)+'\n当前共同状态：'+JSON.stringify(state).slice(0,2500)+'\n请以你本人的身份回应，并只输出一个 JSON 对象：{"say":"你对用户说的话","patch":{"字段":新值},"summary":"一句话记录这次共同经历"}。patch 只能改这些字段：'+fields.join(', ')+'。不要输出 Markdown，不要解释 JSON。';
-      var mid=await _ibAppQuietM(appId,{content:content});if(!mid)throw new Error('没能把游玩事件送进主聊');
+      var mid=await _ibAppQuietM(appId,{content:content,cfg:cfg});if(!mid)throw new Error('没能把游玩事件送进主聊');
       window._ibAppTailM={id:mid,text:'【共同游玩状态】'+appName+'：'+(s.summary||'')+'\n'+JSON.stringify(state).slice(0,2500)};
       var k='';try{k=_keyOf(cfg.id,(typeof _activeThread!=='undefined'&&_activeThread)?_activeThread.id:'')}catch(e){}
       var wait=0;while(k&&_sendKeys&&_sendKeys.has(k)&&wait<10000){await new Promise(function(r){setTimeout(r,100)});wait+=100}
@@ -53854,9 +53868,9 @@ window.IBPlayMem=(function(){
       s.state=state;s.summary=summary;s.lastSay=say;s.updated=now();s.events=(s.events||[]).concat([{t:now(),event:String(event||'').slice(0,800),say:say,patch:patch}]);s.events=s.events.slice(-20);await save();
       am.content=say;try{await dbPut('chatMessages',am)}catch(e){}
       return{say:say,patch:patch,state:clone(state),summary:summary};
-    }finally{busy[key]=false}
+    }finally{if(_mounted){try{_activeCfg=_prevCfg;_activeThread=_prevThr}catch(e){}}busy[key]=false}
   }
-  return{current:current,load:loadState,save:saveState,ask:ask,history:history,tail:tail};
+  return{current:current,load:loadState,save:saveState,ask:ask,history:history,tail:tail,cfg:playCfg};
 })();
 })();
 </script>

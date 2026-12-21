@@ -8,7 +8,6 @@ var CSS=[
 '  background:var(--hm-cream,#fff8ec);font-family:inherit;-webkit-tap-highlight-color:transparent}',
 'body.on-desk.home-space-on #ib-home-space{display:block}',
 'body.on-desk.home-space-on #sb-desk{display:none!important}',
-'body:not(.theme-home) #ib-home-space{display:none!important}',
 '#ib-home-space *{box-sizing:border-box}',
 '#ib-home-space .hs-room{position:absolute;inset:0;display:none;overflow:hidden}',
 '#ib-home-space .hs-room.on{display:block;animation:hsIn .42s cubic-bezier(.22,1,.36,1)}',
@@ -240,7 +239,7 @@ function mount(){
   var host=document.getElementById('sec-profile-cal');if(!host)return null;
   var s=document.getElementById('ib-home-space');
   if(!s){s=document.createElement('div');s.id='ib-home-space';s.setAttribute('aria-label','我们的家：玄关与客厅');
-    s.innerHTML=HTML;host.insertBefore(s,host.querySelector('#sb-desk')||host.firstChild);bind(s)}
+    s.innerHTML=HTML;var _a=host.querySelector('#sb-desk')||host.firstChild;if(_a&&_a.parentNode===host)host.insertBefore(s,_a);else host.appendChild(s);bind(s)}
   return s;
 }
 function bind(s){
@@ -282,7 +281,6 @@ function back(){
   if(typeof currentPage!=='undefined'&&currentPage!=='profile')return false;
   /* 在玄关/客厅（家空间已开）按返回 → 回到图标网格桌面，避免卡在房间里出不来 */
   if(featureOn()&&on()&&document.body.classList.contains('home-space-on')){setSpace(false);return true}
-  if(featureOn()&&!on()&&!document.body.classList.contains('home-space-on')){setSpace(true);return true}
   return false;
 }
 function lamp(){
@@ -417,7 +415,7 @@ function bindDrawer(){
 }
 function boot(){
   (async function(){
-    try{if(typeof loadMP==='function')await loadMP()}catch(e){}
+    try{if(typeof loadMP==='function')await Promise.race([Promise.resolve(loadMP()),new Promise(function(r){setTimeout(r,1500)})])}catch(e){}
     injectCss();bindDrawer();
     if(on()){mount();paint();applyHelperAva();loadData()}
     apply();syncDrawer();

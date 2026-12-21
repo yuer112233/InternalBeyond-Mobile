@@ -3,7 +3,7 @@
    只接管本站的 GET 请求；发往 AI 服务商 / 中转站的请求原样放行、绝不缓存。
    v4：文档请求不再「快速回退缓存」——以前 3.5 秒没下完 7MB 的 index.html 就直接返回旧缓存，
        导致服务端已更新、手机上却永远跑旧代码（生图补丁失效即由此而来）。 */
-const IB_CACHE='ib-cache-v8';
+const IB_CACHE='ib-cache-v9';
 const NAV_TIMEOUT=20000,ASSET_TIMEOUT=9000;
 self.addEventListener('install',function(){self.skipWaiting()});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==IB_CACHE}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});
